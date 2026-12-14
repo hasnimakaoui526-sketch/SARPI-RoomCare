@@ -48,6 +48,28 @@ jobs:
             cp /tmp/sarpi-source/sarpi_room_app/gradle.properties ./gradle.properties
           fi
 
+      - name: Normalize password field input
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/assets/index.html")
+          s = p.read_text()
+          old = "function doLogin(){const value=document.getElementById('appPassword').value;if(value!==APP_PASSWORD){document.getElementById('authError').textContent='كلمة المرور غير صحيحة.';document.getElementById('appPassword').focus();return;}sessionStorage.setItem('sarpi-role',loginRole);document.body.classList.remove('auth-locked');document.getElementById('authScreen').classList.add('hidden');render();}"
+          new = """function normalizePassword(value){return String(value??'').normalize('NFKC').replace(/[\\u200B-\\u200F\\uFEFF\\u00A0]/g,'').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).trim();}
+          function doLogin(){const value=normalizePassword(document.getElementById('appPassword').value);if(value!==normalizePassword(APP_PASSWORD)){document.getElementById('authError').textContent='تحقق من كلمة المرور ثم حاول مجدداً.';document.getElementById('appPassword').focus();return;}sessionStorage.setItem('sarpi-role',loginRole);document.body.classList.remove('auth-locked');document.getElementById('authScreen').classList.add('hidden');render();}"""
+          if old not in s:
+              raise SystemExit("Original login checker not found.")
+          s = s.replace(old, new)
+          p.write_text(s)
+
+          g = Path("app/build.gradle")
+          build = g.read_text()
+          if "versionCode 2" not in build:
+              raise SystemExit("Unexpected APK version.")
+          g.write_text(build.replace("versionCode 2", "versionCode 3").replace("versionName '1.1'", "versionName '1.2'"))
+          PY
+
       - name: Align Java and Kotlin JVM targets
         shell: bash
         run: |
