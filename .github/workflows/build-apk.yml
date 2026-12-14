@@ -48,6 +48,29 @@ jobs:
             cp /tmp/sarpi-source/sarpi_room_app/gradle.properties ./gradle.properties
           fi
 
+      - name: Align Java and Kotlin JVM targets
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/build.gradle")
+          s = p.read_text()
+          marker = "android {"
+          settings = """android {
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = '17'
+              }
+          """
+          if marker not in s:
+              raise SystemExit("android block not found in app/build.gradle")
+          s = s.replace(marker, settings, 1)
+          p.write_text(s)
+          PY
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
