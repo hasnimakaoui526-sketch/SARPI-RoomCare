@@ -300,6 +300,67 @@ jobs:
           p.write_text(s)
           PY
 
+      - name: Add premium inspection status, dashboard and admin tools
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("app/src/main/assets/index.html")
+          s=p.read_text()
+          # Add a premium dashboard/tools entry to the home icon grid.
+          old='<button class="module-card" data-open="monitor"><span class="module-emblem">${svg(\'inspect\')}</span><span class="module-copy"><small>03 · ROOM INSPECTION</small><strong>مراقبة الغرف</strong><span>واجهة مراقبة مستقلة لكل غرفة · ملاحظات مكتوبة · رفع الصور · تقرير PDF.</span></span><span class="module-arrow">${svg(\'back\')}</span></button>'
+          new=old+'\n<button class="module-card" data-open="advanced"><span class="module-emblem">${svg(\'chart\')}</span><span class="module-copy"><small>04 · CONTROL CENTER</small><strong>لوحة المؤشرات والأدوات</strong><span>التنبيهات · سجل العمليات · التقارير · النسخ الاحتياطي.</span></span><span class="module-arrow">${svg(\'back\')}</span></button>'
+          if old not in s: raise SystemExit("Home monitoring tile not found")
+          s=s.replace(old,new,1)
+          # Advanced page is an icon-led dashboard with live counts and local backup/restore.
+          s=s.replace("tab==='materials'?materialsPage():monitorPage()", "tab==='materials'?materialsPage():tab==='advanced'?advancedPage():monitorPage()",1)
+          s=s.replace("const icons={rooms:'rooms',materials:'spray',monitor:'inspect'};", "const icons={rooms:'rooms',materials:'spray',monitor:'inspect',advanced:'chart'};",1)
+          insert="""
+          function advancedPage(){
+            const month=today().slice(0,7),rooms=db.rooms.length,opened=db.rooms.filter(r=>r.status==='open').length;
+            const notes=db.notes||[],photos=notes.reduce((a,n)=>a+(n.photos||[]).length,0);
+            const pending=db.rooms.filter(r=>!supplyReceived(month,r.id,today().slice(8,10)==='17'?'17':'02')).length;
+            const urgent=notes.filter(n=>n.severity==='عاجلة'&&n.status!=='تمت المعالجة').length;
+            const recent=notes.slice().sort((a,b)=>(b.created||'').localeCompare(a.created||'')).slice(0,8);
+            return `${moduleHeader('advanced','لوحة التحكم المتقدمة','مؤشرات وتنبيهات وسجل وتقارير ونسخ احتياطي.')}
+            <div class="stats"><div class="stat"><b>${rooms}</b><span>إجمالي الغرف</span></div><div class="stat"><b>${opened}</b><span>غرف مفتوحة</span></div><div class="stat"><b>${urgent}</b><span>ملاحظات عاجلة</span></div></div>
+            <div class="module-heading"><strong>مركز الأدوات</strong><span>أيقونات سريعة</span></div>
+            <div class="module-grid">
+            <button class="module-card" id="showAlerts"><span class="module-emblem">${svg('calendar')}</span><span class="module-copy"><small>SMART ALERTS</small><strong>التنبيهات</strong><span>${pending} غرفة لم تسجل استلام موعد التوزيع الحالي.</span></span><span class="module-arrow">${svg('back')}</span></button>
+            <button class="module-card" id="printAll"><span class="module-emblem">${svg('file')}</span><span class="module-copy"><small>REPORT CENTER</small><strong>تقرير شامل</strong><span>طباعة ملخص الغرف والتوزيع والملاحظات.</span></span><span class="module-arrow">${svg('back')}</span></button>
+            <button class="module-card" id="backupData"><span class="module-emblem">${svg('lock')}</span><span class="module-copy"><small>SECURE BACKUP</small><strong>نسخة احتياطية</strong><span>حفظ بيانات التطبيق في ملف JSON.</span></span><span class="module-arrow">${svg('back')}</span></button>
+            <button class="module-card" id="restoreData"><span class="module-emblem">${svg('inspect')}</span><span class="module-copy"><small>RESTORE DATA</small><strong>استرجاع البيانات</strong><span>استعادة نسخة محفوظة سابقاً.</span></span><span class="module-arrow">${svg('back')}</span></button>
+            </div>
+            <div class="sectionhead"><div><h2>سجل آخر التقارير</h2><div class="sub">${notes.length} تقريراً · ${photos} صورة</div></div></div>
+            <input class="search" id="historySearch" placeholder="بحث برقم الغرفة أو نص الملاحظة">
+            <div class="records" id="historyList">${recent.map(n=>historyCard(n)).join('')||'<div class="empty">لا توجد تقارير مسجلة.</div>'}</div>
+            <input type="file" id="restoreFile" accept="application/json,.json" class="hidden"> `
+          }
+          function historyCard(n){const r=room(n.roomId);return `<div class="record"><div class="notehead"><b>${esc(n.type||'ملاحظة')}</b><span class="tag">الغرفة ${esc(r?.number||'؟')}</span></div><p>${esc(n.text||'')}</p><div class="recordmeta">${dateLabel(n.date)} · ${esc(n.status||'جديدة')} · ${esc(n.severity||'عادية')}</div></div>`}
+          function printAllReport(){const body=(db.notes||[]).map(n=>{const r=room(n.roomId);return `<article><h3>الغرفة ${esc(r?.number||'؟')} · ${esc(n.type||'ملاحظة')}</h3><p>${esc(n.text||'')}</p><small>${dateLabel(n.date)} · ${esc(n.status||'جديدة')} · ${esc(n.severity||'عادية')}</small>${(n.photos||[]).map(x=>`<img src="${x}" style="width:120px;height:100px;object-fit:cover;margin:5px">`).join('')}</article>`}).join('');const html=`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><style>body{font-family:Arial;padding:24px;color:#222}h1{color:#9a793d}article{border:1px solid #ccc;padding:12px;margin:12px 0;break-inside:avoid}</style><h1>تقرير SARPI RoomCare الشامل</h1><p>تاريخ الاستخراج: ${dateLabel(today())} · عدد الغرف: ${db.rooms.length}</p>${body}</html>`;if(window.AndroidBridge?.printReport)AndroidBridge.printReport(html);else{const w=window.open('','_blank');if(!w)return alert('تعذر فتح التقرير');w.document.write(html);w.document.close();setTimeout(()=>w.print(),400)}}
+          async function restoreBackup(file){try{const data=JSON.parse(await file.text());if(!data||!Array.isArray(data.rooms)||!Array.isArray(data.notes))throw Error('invalid');if(!confirm('سيتم استبدال البيانات الحالية بالنسخة المختارة. هل تتابع؟'))return;db=data;if(!Array.isArray(db.materials))db.materials=[];if(!Array.isArray(db.distributions))db.distributions=[];await save();alert('تم استرجاع النسخة الاحتياطية.');render()}catch(e){alert('ملف النسخة الاحتياطية غير صالح.')}} 
+          """
+          pos=s.index("function modal(")
+          s=s[:pos]+insert+s[pos:]
+          # Severity and progress status in each room inspection record.
+          s=s.replace('<div class="field"><label for="noteText">تفاصيل الملاحظة</label>', '<div class="field"><label for="noteSeverity">درجة الخطورة</label><select id="noteSeverity"><option>عادية</option><option>متوسطة</option><option>عاجلة</option></select></div><div class="field"><label for="noteText">تفاصيل الملاحظة</label>',1)
+          s=s.replace("type:document.getElementById('noteType').value,text,photos,date:today()", "type:document.getElementById('noteType').value,severity:document.getElementById('noteSeverity').value,status:'جديدة',text,photos,date:today()",1)
+          # Show severity and status on room report cards.
+          s=s.replace('<div class="notehead"><b>${esc(n.type)}</b><span class="tag">${dateLabel(n.date)}</span></div><p>${esc(n.text)}</p>', '<div class="notehead"><b>${esc(n.type)}</b><span class="tag">${dateLabel(n.date)}</span></div><div class="recordmeta">الخطورة: ${esc(n.severity||"عادية")} · الحالة: ${esc(n.status||"جديدة")}</div><p>${esc(n.text)}</p>',1)
+          # Bind advanced controls and searchable history.
+          anchor="document.getElementById('roomReport')?.addEventListener('click',()=>printReport(selectedMonitorRoom));"
+          binds="""document.getElementById('showAlerts')?.addEventListener('click',()=>{const day=today().slice(8,10)==='17'?'17':'02';const pending=db.rooms.filter(r=>!supplyReceived(today().slice(0,7),r.id,day));alert('موعد التوزيع '+day+' · الغرف التي لم تستلم: '+(pending.map(r=>r.number).join('، ')||'لا توجد غرف متبقية'));});
+          document.getElementById('printAll')?.addEventListener('click',printAllReport);
+          document.getElementById('backupData')?.addEventListener('click',()=>{const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='SARPI-RoomCare-Backup-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);});
+          document.getElementById('restoreData')?.addEventListener('click',()=>document.getElementById('restoreFile')?.click());
+          document.getElementById('restoreFile')?.addEventListener('change',e=>{if(e.target.files?.[0])restoreBackup(e.target.files[0])});
+          document.getElementById('historySearch')?.addEventListener('input',e=>{const q=e.target.value.trim().toLowerCase();const rows=(db.notes||[]).filter(n=>{const r=room(n.roomId);return !q||String(r?.number||'').toLowerCase().includes(q)||String(n.text||'').toLowerCase().includes(q)||String(n.type||'').toLowerCase().includes(q)});document.getElementById('historyList').innerHTML=rows.map(historyCard).join('')||'<div class="empty">لا توجد نتائج.</div>'});
+          """
+          if anchor not in s: raise SystemExit("Bindings anchor not found")
+          s=s.replace(anchor,anchor+binds,1)
+          p.write_text(s)
+          PY
+
       - name: Align Java and Kotlin JVM targets
         shell: bash
         run: |
