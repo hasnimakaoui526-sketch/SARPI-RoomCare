@@ -70,7 +70,7 @@ jobs:
           if not m:
               raise SystemExit("APK versionCode not found.")
           build = build[:m.start(1)] + str(int(m.group(1)) + 1) + build[m.end(1):]
-          build = re.sub(r"versionName\s+['\"][^'\"]+['\"]", "versionName '1.5'", build, count=1)
+          build = re.sub(r"versionName\s+['\"][^'\"]+['\"]", "versionName '1.6'", build, count=1)
           g.write_text(build)
           PY
 
@@ -147,6 +147,10 @@ jobs:
           s=s.replace("tab=b.dataset.open;selectedRoom=null;search='';render()", "tab=b.dataset.open;selectedRoom=null;selectedMonitorRoom=null;search='';render()")
           s=s.replace("tab='home';selectedRoom=null;search='';render()", "tab='home';selectedRoom=null;selectedMonitorRoom=null;search='';render()")
           s=s.replace("tab=b.dataset.tab;selectedRoom=null;search='';render()", "tab=b.dataset.tab;selectedRoom=null;selectedMonitorRoom=null;search='';render()")
+          old_report = "document.getElementById('roomReport')?.addEventListener('click',()=>printReport(selectedRoom))"
+          new_report = "document.getElementById('roomReport')?.addEventListener('click',()=>printReport(selectedMonitorRoom))"
+          if old_report not in s: raise SystemExit("Inspection report button binding not found")
+          s=s.replace(old_report,new_report,1)
           p.write_text(s)
           PY
 
