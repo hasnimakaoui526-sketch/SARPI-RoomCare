@@ -18,8 +18,8 @@ jobs:
       - name: Reconstruct Android project
         shell: bash
         run: |
+          head -c 3000 build-source/part00.bin > /tmp/SARPI-RoomCare-source.zip
           cat \
-            build-source/part00.bin \
             build-source/part00-tail.bin \
             build-source/part01.bin \
             build-source/part02.bin \
@@ -31,7 +31,7 @@ jobs:
             build-source/part06-02.bin \
             build-source/part06-03.bin \
             build-source/part07.bin \
-            > /tmp/SARPI-RoomCare-source.zip
+            >> /tmp/SARPI-RoomCare-source.zip
 
           mkdir -p /tmp/sarpi-source
           unzip -q /tmp/SARPI-RoomCare-source.zip -d /tmp/sarpi-source
