@@ -20,6 +20,7 @@ jobs:
         run: |
           cat \
             build-source/part00.bin \
+            build-source/part00-tail.bin \
             build-source/part01.bin \
             build-source/part02.bin \
             build-source/part03.bin \
