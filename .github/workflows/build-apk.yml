@@ -1,0 +1,71 @@
+name: Build SARPI RoomCare APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Reconstruct Android project
+        shell: bash
+        run: |
+          cat \
+            build-source/part00.bin \
+            build-source/part01.bin \
+            build-source/part02.bin \
+            build-source/part03.bin \
+            build-source/part04.bin \
+            build-source/part05.bin \
+            build-source/part06-00.bin \
+            build-source/part06-01.bin \
+            build-source/part06-02.bin \
+            build-source/part06-03.bin \
+            build-source/part07.bin \
+            > /tmp/SARPI-RoomCare-source.zip
+
+          mkdir -p /tmp/sarpi-source
+          unzip -q /tmp/SARPI-RoomCare-source.zip -d /tmp/sarpi-source
+          test -f /tmp/sarpi-source/sarpi_room_app/app/build.gradle
+          cp -a /tmp/sarpi-source/sarpi_room_app/app ./app
+          cp /tmp/sarpi-source/sarpi_room_app/settings.gradle ./settings.gradle
+          cp /tmp/sarpi-source/sarpi_room_app/build.gradle ./build.gradle
+          if [ -f /tmp/sarpi-source/sarpi_room_app/gradle.properties ]; then
+            cp /tmp/sarpi-source/sarpi_room_app/gradle.properties ./gradle.properties
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform
+        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        run: gradle :app:assembleDebug --stacktrace
+
+      - name: Publish APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SARPI-RoomCare-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
