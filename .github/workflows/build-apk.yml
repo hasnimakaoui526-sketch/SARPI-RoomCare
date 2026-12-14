@@ -70,7 +70,7 @@ jobs:
           if not m:
               raise SystemExit("APK versionCode not found.")
           build = build[:m.start(1)] + str(int(m.group(1)) + 1) + build[m.end(1):]
-          build = re.sub(r"versionName\s+['\"][^'\"]+['\"]", "versionName '1.4'", build, count=1)
+          build = re.sub(r"versionName\s+['\"][^'\"]+['\"]", "versionName '1.5'", build, count=1)
           g.write_text(build)
           PY
 
@@ -101,6 +101,53 @@ jobs:
               raise SystemExit("Could not isolate room detail page.")
           s2 = s2.replace("اضغط على الغرفة لفتح ملفها ومراقبتها", "اضغط على الغرفة لعرض بياناتها فقط")
           p.write_text(s2)
+          PY
+
+      - name: Add room-specific inspection, photo uploads and reports
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/assets/index.html")
+          s = p.read_text()
+          old = "let tab='home',selectedRoom=null,search='',supplyMonth=today().slice(0,7);"
+          new = "let tab='home',selectedRoom=null,selectedMonitorRoom=null,search='',supplyMonth=today().slice(0,7);"
+          if old not in s: raise SystemExit("State declaration not found")
+          s = s.replace(old,new,1)
+          old = "root.innerHTML=header()+`<main class=\"content\">${selectedRoom?roomPage(selectedRoom):tab==='home'?homePage():tab==='rooms'?roomsPage():tab==='materials'?materialsPage():monitorPage()}</main>`;bind();"
+          new = "root.innerHTML=header()+`<main class=\"content\">${tab==='rooms'&&selectedRoom?roomPage(selectedRoom):tab==='home'?homePage():tab==='rooms'?roomsPage():tab==='materials'?materialsPage():monitorPage()}</main>`;bind();"
+          if old not in s: raise SystemExit("Render routing not found")
+          s=s.replace(old,new,1)
+          start=s.index("function monitorPage(){")
+          end=s.index("\nfunction modal(",start)
+          monitor="""function monitorPage(){
+          if(selectedMonitorRoom){
+            const r=room(selectedMonitorRoom);
+            if(!r){selectedMonitorRoom=null;return monitorPage()}
+            const ns=roomNotes(r.id);
+            return `${moduleHeader('monitor','مراقبة الغرفة '+esc(r.number),'سجل خاص بهذه الغرفة فقط · الصور والتقارير محفوظة حسب رقم الغرفة.')}
+          <div class="detailhead"><button class="back" id="monitorBack">${svg('back')}</button><div><h1>الغرفة ${esc(r.number)}</h1><p>ملف المراقبة والتوثيق</p></div><span class="pill ${r.status}">${r.status==='open'?'مفتوحة':'مغلقة'}</span></div>
+          <div class="stats"><div class="stat"><b>${ns.length}</b><span>التقارير / الملاحظات</span></div><div class="stat"><b>${ns.reduce((a,n)=>a+(n.photos||[]).length,0)}</b><span>الصور المرفقة</span></div><div class="stat"><b>${ns.filter(n=>n.date===today()).length}</b><span>تسجيلات اليوم</span></div></div>
+          <section class="panel"><div class="paneltitle">${svg('eye')} تسجيل ملاحظة جديدة</div>
+          <div class="field"><label for="noteType">نوع الملاحظة</label><select id="noteType"><option>ملاحظة عامة</option><option>نظافة الغرفة</option><option>عطل أو تلف</option><option>ممنوعات أو مخالفة</option><option>حالة صحية أو سلامة</option><option>أخرى</option></select></div>
+          <div class="field"><label for="noteText">تفاصيل الملاحظة</label><textarea id="noteText" rows="4" placeholder="اكتب تفاصيل الملاحظة الخاصة بالغرفة..."></textarea></div>
+          <div class="field"><label for="notePhotos">رفع صور الملاحظة (حتى 8 صور)</label><input id="notePhotos" type="file" accept="image/*" multiple capture="environment"><small id="photoCount" class="muted">لم يتم اختيار صور.</small></div>
+          <button class="btn wide" id="saveNote">${svg('plus')} حفظ التقرير والصور لهذه الغرفة</button></section>
+          <div class="sectionhead"><div><h2>سجل الغرفة ${esc(r.number)}</h2><div class="sub">كل سجل هنا مرتبط بهذه الغرفة وحدها</div></div><button class="btn secondary small" id="roomReport">${svg('file')} استخراج التقرير</button></div>
+          <div class="records">${ns.length?ns.map(noteCard).join(''):'<div class="empty">لا توجد تقارير لهذه الغرفة بعد.</div>'}</div>`
+          }
+          return `${moduleHeader('monitor','مراقبة الغرف','اختر غرفة لفتح سجل الصور والملاحظات والتقارير الخاص بها.')}
+          <div class="sectionhead"><div><h2>اختر الغرفة</h2><div class="sub">كل غرفة لها سجل مستقل لا يختلط بسجلات الغرف الأخرى</div></div></div><div class="rooms">${db.rooms.length?db.rooms.map(r=>`<button class="room" data-monitor-room="${r.id}"><div class="roomtop"><span class="roomicon">${svg('eye')}</span><span class="pill ${r.status}">${r.status==='open'?'مفتوحة':'مغلقة'}</span></div><h3>الغرفة ${esc(r.number)}</h3><p>${roomNotes(r.id).length} تقرير / ملاحظة</p><p>${roomNotes(r.id).reduce((a,n)=>a+(n.photos||[]).length,0)} صورة مرفقة</p><div class="roomfoot"><span>فتح سجل المراقبة</span>${svg('back')}</div></button>`).join(''):'<div class="empty">أضف الغرف أولاً لتبدأ مراقبتها.</div>'}</div>`
+          }"""
+          s=s[:start]+monitor+s[end:]
+          old = "document.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>{selectedRoom=b.dataset.room;search='';render()});"
+          new = old + "document.querySelectorAll('[data-monitor-room]').forEach(b=>b.onclick=()=>{selectedMonitorRoom=b.dataset.monitorRoom;render()});document.getElementById('monitorBack')?.addEventListener('click',()=>{selectedMonitorRoom=null;render()});"
+          if old not in s: raise SystemExit("Room selection binding not found")
+          s=s.replace(old,new,1)
+          s=s.replace("tab=b.dataset.open;selectedRoom=null;search='';render()", "tab=b.dataset.open;selectedRoom=null;selectedMonitorRoom=null;search='';render()")
+          s=s.replace("tab='home';selectedRoom=null;search='';render()", "tab='home';selectedRoom=null;selectedMonitorRoom=null;search='';render()")
+          s=s.replace("tab=b.dataset.tab;selectedRoom=null;search='';render()", "tab=b.dataset.tab;selectedRoom=null;selectedMonitorRoom=null;search='';render()")
+          p.write_text(s)
           PY
 
       - name: Align Java and Kotlin JVM targets
