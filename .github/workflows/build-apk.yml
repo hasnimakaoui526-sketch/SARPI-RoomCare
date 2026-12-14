@@ -361,6 +361,65 @@ jobs:
           p.write_text(s)
           PY
 
+      - name: Style notification alert as luxury modal
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("app/src/main/assets/index.html")
+          s=p.read_text()
+          old="document.getElementById('showAlerts')?.addEventListener('click',()=>{const day=today().slice(8,10)==='17'?'17':'02';const pending=db.rooms.filter(r=>!supplyReceived(today().slice(0,7),r.id,day));alert('موعد التوزيع '+day+' · الغرف التي لم تستلم: '+(pending.map(r=>r.number).join('، ')||'لا توجد غرف متبقية'));});"
+          new="document.getElementById('showAlerts')?.addEventListener('click',()=>{const day=today().slice(8,10)==='17'?'17':'02';const pending=db.rooms.filter(r=>!supplyReceived(today().slice(0,7),r.id,day));showLuxuryNotice(day,pending);});"
+          if old not in s: raise SystemExit("Alert handler not found")
+          s=s.replace(old,new,1)
+          insert="""
+          function showLuxuryNotice(day,pending){
+            document.getElementById('luxuryNotice')?.remove();
+            const clear=pending.length===0, overlay=document.createElement('div');
+            overlay.id='luxuryNotice';overlay.className='luxury-notice-backdrop';
+            overlay.innerHTML=`<section class="luxury-notice" role="dialog" aria-modal="true">
+            <div class="luxury-notice-glow"></div>
+            <div class="luxury-notice-icon">${svg(clear?'check':'bell')}</div>
+            <div class="luxury-notice-kicker">SARPI · SMART NOTIFICATIONS</div>
+            <h2>${clear?'اكتمل توزيع المواد':'تنبيه موعد التوزيع'}</h2>
+            <div class="luxury-notice-date">موعد التوزيع · يوم ${day} من الشهر</div>
+            <div class="luxury-notice-divider"></div>
+            <div class="luxury-notice-status ${clear?'is-clear':'is-pending'}">${clear?'لا توجد غرف متبقية':'غرف لم تستلم المواد'}</div>
+            <div class="luxury-notice-count">${pending.length}</div>
+            <div class="luxury-notice-caption">${clear?'جميع الغرف مسجلة كمستلمة في هذا الموعد.':'يرجى متابعة الغرف التالية وإتمام التوزيع.'}</div>
+            ${clear?'':`<div class="luxury-notice-rooms">${pending.map(r=>`<span>غرفة ${esc(r.number)}</span>`).join('')}</div>`}
+            <button type="button" class="luxury-notice-close" id="closeLuxuryNotice">حسناً</button></section>`;
+            document.body.appendChild(overlay);
+            const close=()=>overlay.remove();
+            overlay.querySelector('#closeLuxuryNotice').addEventListener('click',close);
+            overlay.addEventListener('click',e=>{if(e.target===overlay)close()});
+          }
+          """
+          pos=s.index("function advancedPage(){")
+          s=s[:pos]+insert+s[pos:]
+          css="""
+          .luxury-notice-backdrop{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(2,4,8,.84);backdrop-filter:blur(10px);animation:luxFade .22s ease}
+          .luxury-notice{position:relative;overflow:hidden;width:min(100%,390px);padding:30px 22px 22px;border:1px solid rgba(211,174,96,.5);border-radius:26px;background:linear-gradient(155deg,#1c1b18,#10141c 58%,#090c12);box-shadow:0 24px 80px rgba(0,0,0,.72),inset 0 1px rgba(255,230,170,.12);text-align:center;color:#f7f1e5}
+          .luxury-notice-glow{position:absolute;top:-100px;left:50%;width:230px;height:180px;transform:translateX(-50%);background:radial-gradient(ellipse,rgba(204,163,83,.22),transparent 70%);pointer-events:none}
+          .luxury-notice-icon{position:relative;margin:0 auto 13px;width:66px;height:66px;display:grid;place-items:center;border-radius:22px;border:1px solid rgba(222,187,111,.55);background:linear-gradient(145deg,rgba(218,181,103,.2),rgba(125,91,37,.08));color:#e5c47d}
+          .luxury-notice-icon svg{width:30px;height:30px;stroke:currentColor}
+          .luxury-notice-kicker{font-size:9px;letter-spacing:2px;color:#b99a5c;font-weight:800}
+          .luxury-notice h2{position:relative;margin:9px 0 7px;font-size:21px;font-weight:800;color:#f7e8c5}
+          .luxury-notice-date{font-size:13px;color:#c7c0b3}
+          .luxury-notice-divider{height:1px;margin:19px 8px;background:linear-gradient(90deg,transparent,rgba(213,174,95,.65),transparent)}
+          .luxury-notice-status{font-size:14px;font-weight:800}.luxury-notice-status.is-clear{color:#9dd7ad}.luxury-notice-status.is-pending{color:#e9bb70}
+          .luxury-notice-count{margin:7px auto 4px;font-size:40px;line-height:1;font-weight:900;color:#e3c17c}
+          .luxury-notice-caption{font-size:12px;line-height:1.8;color:#aaa69e}
+          .luxury-notice-rooms{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;margin:15px 0 3px}
+          .luxury-notice-rooms span{padding:7px 11px;border-radius:11px;border:1px solid rgba(221,173,91,.28);background:rgba(206,160,77,.09);font-size:12px;color:#f1d69f}
+          .luxury-notice-close{width:100%;margin-top:21px;padding:13px;border:1px solid #d3ad69;border-radius:14px;background:linear-gradient(100deg,#b38b48,#e4c47e);color:#17130c;font-size:14px;font-weight:900}
+          @keyframes luxFade{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:scale(1)}}
+          """
+          if "</style>" not in s: raise SystemExit("CSS close missing")
+          s=s.replace("</style>",css+"</style>",1)
+          p.write_text(s)
+          PY
+
       - name: Align Java and Kotlin JVM targets
         shell: bash
         run: |
