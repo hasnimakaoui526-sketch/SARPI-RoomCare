@@ -508,9 +508,9 @@ jobs:
             raise SystemExit("Residence feature source verification failed.")
           g=Path("app/build.gradle").read_text(encoding="utf-8")
           print("RELEASE_METADATA:")
-          print(re.search(r"versionCode\\s+\\d+",g).group(0))
-          print(re.search(r"versionName\\s+['\\\"][^'\\\"]+['\\\"]",g).group(0))
-          Path("room-function-index.txt").write_text("\\n".join(
+          print(re.search(r"versionCode\s+\d+",g).group(0))
+          print(re.search(r"versionName\s+[\'"][^\'"]+[\'"]",g).group(0))
+          Path("room-function-index.txt").write_text("\n".join(
             line for line in s.splitlines()
             if any(k in line for k in ("function roomsPage","function roomPage","function roomForm","function load","function render","residenceId","function monitorPage"))
           ),encoding="utf-8")
