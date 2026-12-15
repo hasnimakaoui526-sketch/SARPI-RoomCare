@@ -3,7 +3,7 @@ import re
 root=Path("app/src/main")
 kt=root/"java/com/sarpi/roomcare/MainActivity.kt"
 k=kt.read_text(encoding="utf-8")
-for imp in ["import android.content.pm.PackageManager","import androidx.biometric.BiometricManager","import androidx.biometric.BiometricPrompt","import androidx.core.content.ContextCompat"]:
+for imp in ["import android.content.pm.PackageManager","import androidx.biometric.BiometricManager","import androidx.biometric.BiometricPrompt","import androidx.core.content.ContextCompat","import androidx.fragment.app.FragmentActivity"]:
     if imp not in k:k=k.replace("import android.app.Activity\n","import android.app.Activity\n"+imp+"\n",1)
 if "private var firstPageLoaded" not in k:k=k.replace("    private val fileRequestCode = 7412\n","    private val fileRequestCode = 7412\n    private var firstPageLoaded = false\n",1)
 old="""        webView.webViewClient = object : WebViewClient() {
@@ -92,6 +92,7 @@ if bridge_marker not in k:
     raise SystemExit("Existing PrintBridge class marker missing")
 k = k.replace(bridge_marker, bridge_marker + bridge_methods, 1)
 k=k.replace("private class PrintBridge(private val activity: Activity)","private class PrintBridge(private val activity: MainActivity)")
+k=k.replace("class MainActivity : Activity()","class MainActivity : FragmentActivity()")
 kt.write_text(k,encoding="utf-8")
 
 manifest=root/"AndroidManifest.xml";m=manifest.read_text(encoding="utf-8")
