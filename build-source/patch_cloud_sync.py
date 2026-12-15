@@ -161,7 +161,7 @@ for permission in ("android.permission.INTERNET", "android.permission.ACCESS_NET
     if permission not in m:
         permissions.append('    <uses-permission android:name="' + permission + '" />')
 if permissions:
-    m = m.replace(root, root + "\\n" + "\\n".join(permissions), 1)
+    m = m.replace(root, root + "\n" + "\n".join(permissions), 1)
 manifest.write_text(m, encoding="utf-8")
 
 # Bump the installable APK version while retaining the existing signing identity.
