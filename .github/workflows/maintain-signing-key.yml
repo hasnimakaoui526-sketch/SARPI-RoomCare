@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: sarpi-roomcare-signing-identity
+  cancel-in-progress: false
+
 jobs:
   maintain-signing-key:
     runs-on: ubuntu-latest
@@ -16,7 +20,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
-          key: sarpi-roomcare-debug-signing-v1
+          key: sarpi-roomcare-debug-signing-v2
 
       - name: Recreate signing identity only if cache is missing
         shell: bash
