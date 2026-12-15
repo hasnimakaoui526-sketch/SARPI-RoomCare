@@ -432,10 +432,6 @@ jobs:
         shell: bash
         run: python3 build-source/patch_persistent_data.py
 
-      - name: Add shared Cloudflare state synchronization
-        shell: bash
-        run: python3 build-source/patch_cloud_sync.py
-
       - name: Add native backup export and restore support
         shell: bash
         run: python3 build-source/patch_backup_bridge.py
@@ -443,6 +439,10 @@ jobs:
       - name: Add fingerprint and password lock options
         shell: bash
         run: python3 build-source/patch_biometric_lock.py
+
+      - name: Add shared Cloudflare state synchronization
+        shell: bash
+        run: python3 build-source/patch_cloud_sync.py
 
       - name: Align Java and Kotlin JVM targets
         shell: bash
