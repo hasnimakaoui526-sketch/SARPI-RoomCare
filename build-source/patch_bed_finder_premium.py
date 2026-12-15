@@ -105,10 +105,10 @@ p.write_text(s,encoding="utf-8")
 # Advance Android package metadata so this is installable as a proper update.
 g=Path("app/build.gradle")
 build=g.read_text(encoding="utf-8")
-m=re.search(r"versionCode\\s+(\\d+)",build)
+m=re.search(r"versionCode\s+(\d+)",build)
 if not m: raise SystemExit("APK versionCode not found.")
 build=build[:m.start(1)]+str(int(m.group(1))+1)+build[m.end(1):]
-vm=re.search(r"versionName\\s+['\\"]([^'\\"]+)['\\"]",build)
+vm=re.search(r"""versionName\s+['"]([^'"]+)['"]""",build)
 if not vm: raise SystemExit("APK versionName not found.")
 build=build[:vm.start(1)]+"2.13"+build[vm.end(1):]
 g.write_text(build,encoding="utf-8")
