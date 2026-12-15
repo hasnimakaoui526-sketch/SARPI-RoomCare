@@ -73,7 +73,10 @@ feature = r"""
 })();
 </script>
 """
-s=s.replace("</body>",feature+"\n</body>",1)
+suffix="</script></body></html>"
+if not s.endswith(suffix):
+    raise SystemExit("Expected final HTML script/body closure was not found; refusing unsafe insertion.")
+s=s[:-len(suffix)] + "</script>" + feature + "\n</body></html>"
 html.write_text(s,encoding="utf-8")
 print("PASS: in-app editable residence planner installed; data stored in db.roomLayout via app save().")
 g=Path("app/build.gradle")
