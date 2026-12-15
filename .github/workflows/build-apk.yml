@@ -520,7 +520,7 @@ jobs:
           p=Path("app/src/main/assets/index.html")
           s=p.read_text(encoding="utf-8")
           checks={
-            "residence labels": "الإقامة 1" in s and "الإقامة 2" in s,
+            "residence labels": "الإقامة الأولى" in s and "الإقامة الثانية" in s,
             "room seeding": "res1-" in s and "res2-" in s,
             "residence-aware room filtering": "residenceId" in s,
             "room occupancy state": "فارغة" in s and "ممتلئة" in s,
