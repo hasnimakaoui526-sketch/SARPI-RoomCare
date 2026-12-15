@@ -19,17 +19,17 @@ jobs:
       - name: Restore persistent Android debug signing identity
         uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: sarpi-roomcare-debug-signing-v2
+          path: ~/.android/sarpi-roomcare.keystore
+          key: sarpi-roomcare-signing-v3
 
       - name: Recreate signing identity only if cache is missing
         shell: bash
         run: |
           mkdir -p "$HOME/.android"
-          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+          if [ ! -f "$HOME/.android/sarpi-roomcare.keystore" ]; then
             keytool -genkeypair -v \
-              -keystore "$HOME/.android/debug.keystore" \
-              -storepass android -alias androiddebugkey -keypass android \
+              -keystore "$HOME/.android/sarpi-roomcare.keystore" \
+              -storepass sarpi-roomcare-2026 -alias sarpi-roomcare -keypass sarpi-roomcare-2026 \
               -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+              -dname "CN=SARPI RoomCare Signing,O=SARPI,C=US"
           fi
