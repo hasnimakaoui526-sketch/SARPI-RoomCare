@@ -124,6 +124,7 @@ if "fun exportBackup(" not in k:
 """
     k = k.replace(anchor, method, 1)
 
+k = k.replace("private class PrintBridge(private val activity: Activity)", "private class PrintBridge(private val activity: MainActivity)", 1)
 kt.write_text(k, encoding="utf-8")
 
 gradle = Path("app/build.gradle")
