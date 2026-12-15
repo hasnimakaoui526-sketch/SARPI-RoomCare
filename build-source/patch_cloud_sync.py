@@ -153,11 +153,11 @@ html.write_text(s, encoding="utf-8")
 # Bump the installable APK version while retaining the existing signing identity.
 gradle = Path("app/build.gradle")
 g = gradle.read_text(encoding="utf-8")
-m = re.search(r"versionCode\\s+(\\d+)", g)
+m = re.search(r"versionCode\s+(\d+)", g)
 if not m:
     raise SystemExit("versionCode not found for cloud sync release")
 g = g[:m.start(1)] + str(int(m.group(1)) + 1) + g[m.end(1):]
-g, count = re.subn(r"versionName\\s+['\\\"][^'\\\"]+['\\\"]", "versionName '2.4'", g, count=1)
+g, count = re.subn(r"versionName\s+['\"][^'\"]+['\"]", "versionName '2.4'", g, count=1)
 if count != 1:
     raise SystemExit("versionName not found for cloud sync release")
 gradle.write_text(g, encoding="utf-8")
