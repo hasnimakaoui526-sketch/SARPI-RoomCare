@@ -479,11 +479,11 @@ jobs:
           p.write_text(s, encoding="utf-8")
           g = Path("app/build.gradle")
           build = g.read_text(encoding="utf-8")
-          m = re.search(r"versionCode\\s+(\\d+)", build)
+          m = re.search(r"versionCode\s+(\d+)", build)
           if not m: raise SystemExit("APK versionCode not found for 2.7")
           build = build[:m.start(1)] + str(int(m.group(1)) + 1) + build[m.end(1):]
-          build, count = re.subn(r"versionName\\s+['\\"][^'\\"]+['\\"]", "versionName '2.7'", build, count=1)
-          if count != 1: raise SystemExit("APK versionName not found for 2.7")
+          if "versionName '2.6'" not in build: raise SystemExit("APK versionName 2.6 anchor missing")
+          build = build.replace("versionName '2.6'", "versionName '2.7'", 1)
           g.write_text(build, encoding="utf-8")
           PY
 
