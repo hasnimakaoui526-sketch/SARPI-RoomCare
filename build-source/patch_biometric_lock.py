@@ -61,8 +61,13 @@ if "private fun startBiometricPrompt(action: String)" not in k:
         return true
     }
 
-    private class PrintBridge(private val activity: MainActivity) {
-        @JavascriptInterface fun isBiometricAvailable(): Boolean = activity.biometricAvailable()
+
+
+'''
+    if marker not in k:raise SystemExit("Activity method insertion marker missing")
+    k=k.replace(marker,methods+marker,1)
+bridge_marker = "    private class PrintBridge(private val activity: MainActivity) {"
+bridge_methods = """        @JavascriptInterface fun isBiometricAvailable(): Boolean = activity.biometricAvailable()
         @JavascriptInterface fun isBiometricEnabled(): Boolean = activity.getSharedPreferences("sarpi_security", MODE_PRIVATE).getBoolean("biometric_enabled", false)
         @JavascriptInterface fun getSavedRole(): String = activity.getSharedPreferences("sarpi_security", MODE_PRIVATE).getString("role", "worker") ?: "worker"
         @JavascriptInterface fun saveLoginRole(role: String) {
@@ -82,11 +87,10 @@ if "private fun startBiometricPrompt(action: String)" not in k:
             activity.getSharedPreferences("sarpi_security", MODE_PRIVATE).edit().putBoolean("biometric_enabled", false).apply()
             return true
         }
-    }
-
-'''
-    if marker not in k:raise SystemExit("Activity method insertion marker missing")
-    k=k.replace(marker,methods+marker,1)
+    """
+if bridge_marker not in k:
+    raise SystemExit("Existing PrintBridge class marker missing")
+k = k.replace(bridge_marker, bridge_marker + bridge_methods, 1)
 k=k.replace("private class PrintBridge(private val activity: Activity)","private class PrintBridge(private val activity: MainActivity)")
 kt.write_text(k,encoding="utf-8")
 
