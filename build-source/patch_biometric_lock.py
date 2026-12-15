@@ -110,7 +110,7 @@ if n!=1:raise SystemExit("versionName missing")
 gradle.write_text(g,encoding="utf-8")
 
 html=root/"assets/index.html";s=html.read_text(encoding="utf-8")
-old_login="function doLogin(){const value=document.getElementById('appPassword').value;if(value!==APP_PASSWORD){document.getElementById('authError').textContent='كلمة المرور غير صحيحة.';document.getElementById('appPassword').focus();return;}sessionStorage.setItem('sarpi-role',loginRole);document.body.classList.remove('auth-locked');document.getElementById('authScreen').classList.add('hidden');render();}"
+old_login="function doLogin(){const value=normalizePassword(document.getElementById('appPassword').value);if(value!==normalizePassword(APP_PASSWORD)){document.getElementById('authError').textContent='تحقق من كلمة المرور ثم حاول مجدداً.';document.getElementById('appPassword').focus();return;}sessionStorage.setItem('sarpi-role',loginRole);document.body.classList.remove('auth-locked');document.getElementById('authScreen').classList.add('hidden');render();}"
 new_login="""function finishLogin(){sessionStorage.setItem('sarpi-role',loginRole);try{AndroidBridge.saveLoginRole(loginRole)}catch(e){}document.body.classList.remove('auth-locked');document.getElementById('authScreen').classList.add('hidden');render();}
 function doLogin(){const value=document.getElementById('appPassword').value;if(value!==APP_PASSWORD){document.getElementById('authError').textContent='كلمة المرور غير صحيحة.';document.getElementById('appPassword').focus();return;}finishLogin();}
 window.onBiometricAuthenticated=()=>finishLogin();
