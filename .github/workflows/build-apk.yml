@@ -459,11 +459,11 @@ jobs:
           names=['roomsPage','roomPage','room','materialsPage','distribution','supplyReceived','render','bind','save','load']
           out=[]
           for name in names:
-              hits=list(re.finditer(r'function\\s+'+re.escape(name)+r'\\s*\\(',s))
+              hits=list(re.finditer(r'function\s+'+re.escape(name)+r'\s*\(',s))
               out.append(f'### {name}: {len(hits)} matches')
               for m in hits[:8]:
                   out.append(s[max(0,m.start()-160):min(len(s),m.start()+3200)])
-          Path('/tmp/sarpi-room-source/room-function-index.txt').write_text('\\n\\n'.join(out))
+          Path('/tmp/sarpi-room-source/room-function-index.txt').write_text('\n\n'.join(out))
           PY
       - name: Upload reconstructed source inspection
         uses: actions/upload-artifact@v4
