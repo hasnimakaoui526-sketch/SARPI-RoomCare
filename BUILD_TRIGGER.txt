@@ -1,1 +1,1 @@
-SARPI RoomCare build trigger — dedicated room-plan menu with residence one layout — 2026-12-15
+SARPI RoomCare build trigger — safe HTML script insertion, embedded JavaScript validation, dedicated room-plan menu — 2026-12-15
