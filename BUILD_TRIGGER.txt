@@ -1,1 +1,1 @@
-SARPI RoomCare build trigger — safe HTML script insertion, embedded JavaScript validation, dedicated room-plan menu — 2026-12-15
+SARPI RoomCare rebuild — final HTML closure handling plus JS syntax validation — 2026-12-15
