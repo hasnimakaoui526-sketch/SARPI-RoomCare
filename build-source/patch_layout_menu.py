@@ -64,7 +64,7 @@ if old_init not in s:
 s = s.replace(old_init, new_init, 1)
 
 old_var = " let rooms=[],nextId=1,history=[],drag=null,addMode=false,deleteMode=false;"
-new_var = " let rooms=[],nextId=1,history=[],drag=null,addMode=false,deleteMode=false,layoutResidence='res1';"
+new_var = " let rooms=[],nextId=1,history=[],drag=null,addMode=false,deleteMode=false,layoutResidence='res1',isSaved=false;"
 if old_var not in s:
     raise SystemExit("Planner state declaration not found.")
 s = s.replace(old_var, new_var, 1)
