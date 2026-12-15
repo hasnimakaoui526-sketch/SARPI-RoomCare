@@ -7,7 +7,7 @@ s = html.read_text(encoding="utf-8")
 if "SARPI-ROOM-PLAN-MENU-V2" in s:
     raise SystemExit("Dedicated room-plan menu already installed.")
 
-home_card = r'''<button class="module-card" id="sarpi-layout-launch" type="button"><span class="module-emblem">\${svg('rooms')}</span><span class="module-copy"><small>05 · RESIDENCE PLANS</small><strong>مخطط الغرف</strong><span>مخطط الإقامتين وإدارة توزيع الغرف.</span></span><span class="module-arrow">\${svg('back')}</span></button>'''
+home_card = r'''<button class="module-card" id="sarpi-layout-launch" type="button"><span class="module-emblem">${svg('rooms')}</span><span class="module-copy"><small>05 · RESIDENCE PLANS</small><strong>مخطط الغرف</strong><span>مخطط الإقامتين وإدارة توزيع الغرف.</span></span><span class="module-arrow">${svg('back')}</span></button>'''
 pattern = re.compile(r'(<button class="module-card" data-open="advanced">.*?</button>)(\s*</div>)', re.S)
 s, count = pattern.subn(lambda m: m.group(1) + "\n" + home_card + m.group(2), s, count=1)
 if count != 1:
