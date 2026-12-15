@@ -432,6 +432,10 @@ jobs:
         shell: bash
         run: python3 build-source/patch_persistent_data.py
 
+      - name: Add native backup export and restore support
+        shell: bash
+        run: python3 build-source/patch_backup_bridge.py
+
       - name: Align Java and Kotlin JVM targets
         shell: bash
         run: |
