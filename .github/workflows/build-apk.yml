@@ -487,6 +487,45 @@ jobs:
           g.write_text(build, encoding="utf-8")
           PY
 
+      - name: Verify two-residence source and release metadata
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path("app/src/main/assets/index.html")
+          s=p.read_text(encoding="utf-8")
+          checks={
+            "residence labels": "الإقامة 1" in s and "الإقامة 2" in s,
+            "room seeding": "res1-" in s and "res2-" in s,
+            "residence-aware room filtering": "residenceId" in s,
+            "room occupancy state": "فارغة" in s and "ممتلئة" in s,
+            "separate room details": "تفاصيل الغرفة" in s or "بيانات الغرفة" in s,
+          }
+          for name,ok in checks.items():
+            print(("PASS" if ok else "CHECK") + ": " + name)
+          if not all(checks.values()):
+            raise SystemExit("Residence feature source verification failed.")
+          g=Path("app/build.gradle").read_text(encoding="utf-8")
+          print("RELEASE_METADATA:")
+          print(re.search(r"versionCode\\s+\\d+",g).group(0))
+          print(re.search(r"versionName\\s+['\\\"][^'\\\"]+['\\\"]",g).group(0))
+          Path("room-function-index.txt").write_text("\\n".join(
+            line for line in s.splitlines()
+            if any(k in line for k in ("function roomsPage","function roomPage","function roomForm","function load","function render","residenceId","function monitorPage"))
+          ),encoding="utf-8")
+          PY
+          mkdir -p /tmp/sarpi-release-inspection
+          cp app/src/main/assets/index.html /tmp/sarpi-release-inspection/index.html
+          cp app/build.gradle /tmp/sarpi-release-inspection/app-build.gradle
+          cp room-function-index.txt /tmp/sarpi-release-inspection/room-function-index.txt
+      - name: Upload post-patch source inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: SARPI-RoomCare-post-residence-inspection
+          path: /tmp/sarpi-release-inspection/
+          retention-days: 3
+
       - name: Align Java and Kotlin JVM targets
         shell: bash
         run: |
