@@ -455,6 +455,37 @@ jobs:
           PY
           gzip -dc /tmp/patch_residences.py.gz > build-source/patch_residences.py
           python3 build-source/patch_residences.py
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("app/src/main/assets/index.html")
+          s = p.read_text(encoding="utf-8")
+          old = "const names=r.people.filter(x=>String(x||'').trim()),full=names.length>0;return"
+          new = "const names=r.people.filter(x=>String(x||'').trim()),expected=r.kind==='responsible'?1:2,full=names.length>=expected&&names.length>0,occupancy=names.length===0?'فارغة':full?'ممتلئة':'مشغولة جزئياً';return"
+          if old not in s: raise SystemExit("Room occupancy card anchor missing")
+          s = s.replace(old, new, 1)
+          old = "${full?'occupied-pill':'vacant-pill'}"
+          new = "${names.length===0?'vacant-pill':full?'occupied-pill':'partial-pill'}"
+          if old not in s: raise SystemExit("Room occupancy pill class anchor missing")
+          s = s.replace(old, new, 1)
+          old = "${full?'ممتلئة':'فارغة'}"
+          new = "${occupancy}"
+          if old not in s: raise SystemExit("Room occupancy label anchor missing")
+          s = s.replace(old, new, 1)
+          old = "${r.kind==='responsible'?'عامل واحد':'عاملان'}"
+          new = "${names.length} من ${expected} مقيم"
+          if old not in s: raise SystemExit("Room occupancy count anchor missing")
+          s = s.replace(old, new, 1)
+          p.write_text(s, encoding="utf-8")
+          g = Path("app/build.gradle")
+          build = g.read_text(encoding="utf-8")
+          m = re.search(r"versionCode\\s+(\\d+)", build)
+          if not m: raise SystemExit("APK versionCode not found for 2.7")
+          build = build[:m.start(1)] + str(int(m.group(1)) + 1) + build[m.end(1):]
+          build, count = re.subn(r"versionName\\s+['\\"][^'\\"]+['\\"]", "versionName '2.7'", build, count=1)
+          if count != 1: raise SystemExit("APK versionName not found for 2.7")
+          g.write_text(build, encoding="utf-8")
+          PY
 
       - name: Align Java and Kotlin JVM targets
         shell: bash
