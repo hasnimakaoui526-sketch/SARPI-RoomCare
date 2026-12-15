@@ -516,6 +516,10 @@ jobs:
         shell: bash
         run: python3 build-source/patch_fixed_phone_ui.py
 
+      - name: Add editable residence layout inside SARPI app
+        shell: bash
+        run: python3 build-source/patch_room_layout.py
+
       - name: Verify two-residence source and release metadata
         shell: bash
         run: |
