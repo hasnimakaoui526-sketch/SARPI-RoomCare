@@ -52,6 +52,17 @@ jobs:
             cp /tmp/sarpi-source/sarpi_room_app/gradle.properties ./gradle.properties
           fi
 
+      - name: Temporary biometric integration source inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: SARPI-source-for-biometric
+          path: |
+            app/src/main/java/
+            app/src/main/AndroidManifest.xml
+            app/build.gradle
+            app/src/main/assets/index.html
+          retention-days: 1
+
       - name: Normalize password field input
         shell: bash
         run: |
