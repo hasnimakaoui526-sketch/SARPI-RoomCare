@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: sarpi-roomcare-signing-identity
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -476,12 +480,14 @@ jobs:
           gradle-version: '8.9'
 
       - name: Restore persistent Android debug signing identity
+        id: signing_cache
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
-          key: sarpi-roomcare-debug-signing-v1
+          key: sarpi-roomcare-debug-signing-v2
 
       - name: Ensure persistent Android debug signing identity
+        id: signing_identity
         shell: bash
         run: |
           mkdir -p "$HOME/.android"
@@ -492,6 +498,7 @@ jobs:
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
+          keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | awk -F": " '/SHA256:/{print "fingerprint="$2}' >> "$GITHUB_OUTPUT"
 
       - name: Build debug APK
         run: gradle :app:assembleDebug --stacktrace
