@@ -487,25 +487,30 @@ jobs:
         id: signing_cache
         uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: sarpi-roomcare-debug-signing-v2
+          path: ~/.android/sarpi-roomcare.keystore
+          key: sarpi-roomcare-signing-v3
 
       - name: Ensure persistent Android debug signing identity
         id: signing_identity
         shell: bash
         run: |
           mkdir -p "$HOME/.android"
-          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+          if [ ! -f "$HOME/.android/sarpi-roomcare.keystore" ]; then
             keytool -genkeypair -v \
-              -keystore "$HOME/.android/debug.keystore" \
-              -storepass android -alias androiddebugkey -keypass android \
+              -keystore "$HOME/.android/sarpi-roomcare.keystore" \
+              -storepass sarpi-roomcare-2026 -alias sarpi-roomcare -keypass sarpi-roomcare-2026 \
               -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+              -dname "CN=SARPI RoomCare Signing,O=SARPI,C=US"
           fi
-          keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | awk -F": " '/SHA256:/{print "fingerprint="$2}' >> "$GITHUB_OUTPUT"
+          keytool -list -v -keystore "$HOME/.android/sarpi-roomcare.keystore" -storepass sarpi-roomcare-2026 -alias sarpi-roomcare | awk -F": " '/SHA256:/{print "fingerprint="$2}' >> "$GITHUB_OUTPUT"
 
       - name: Build debug APK
         run: gradle :app:assembleDebug --stacktrace
+
+      - name: Verify APK signature certificate
+        shell: bash
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk
 
       - name: Publish APK artifact
         uses: actions/upload-artifact@v4
