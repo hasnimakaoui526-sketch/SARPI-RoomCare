@@ -528,6 +528,10 @@ jobs:
         shell: bash
         run: python3 build-source/patch_bed_finder.py
 
+      - name: Apply premium fixed-screen bed finder design
+        shell: bash
+        run: python3 build-source/patch_bed_finder_premium.py
+
       - name: Validate all embedded JavaScript syntax
         shell: bash
         run: |
