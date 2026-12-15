@@ -449,8 +449,9 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          payload = Path("build-source/patch_residences.py.gz.b64").read_text(encoding="utf-8")
-          Path("/tmp/patch_residences.py.gz").write_bytes(payload.encode("latin1"))
+          import base64
+          payload = Path("build-source/patch_residences.py.gz.b64").read_text(encoding="utf-8").strip()
+          Path("/tmp/patch_residences.py.gz").write_bytes(base64.b64decode(payload))
           PY
           gzip -dc /tmp/patch_residences.py.gz > build-source/patch_residences.py
           python3 build-source/patch_residences.py
