@@ -129,8 +129,9 @@ new = "document.getElementById('authScreen').classList.add('hidden');render();st
 if old not in s:
     raise SystemExit("Could not find end of finishLogin")
 s = s.replace(old, new, 1)
-old = "if(value!==APP_PASSWORD){document.getElementById('authError').textContent='كلمة المرور غير صحيحة.';"
-if old not in s:
+old = "if(value!==normalizePassword(APP_PASSWORD)){document.getElementById('authError').textContent='كلمة المرور غير صحيحة.';"
+legacy_old = "if(value!==APP_PASSWORD){document.getElementById('authError').textContent='كلمة المرور غير صحيحة.';"
+if old not in s and legacy_old not in s:
     raise SystemExit("Could not find password check")
 # Set cloud password only after the existing local password check succeeds.
 old2 = "return;}finishLogin();}"
