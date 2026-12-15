@@ -64,7 +64,7 @@ $('bf-search').addEventListener('input',render);panel.addEventListener('click',e
 </script>
 """
 if "</body></html>" not in s: raise SystemExit("HTML close tags missing")
-s=s.replace("</body></html>",feature+"\n</body></html>",1)
+idx=s.rfind("</body></html>")\nif idx < 0: raise SystemExit("Final HTML closing tags missing")\ns=s[:idx]+feature+"\\n"+s[idx:]
 p.write_text(s,encoding="utf-8")
 g=Path("app/build.gradle");v=g.read_text(encoding="utf-8");m=re.search(r"versionCode\s+(\d+)",v)
 if not m: raise SystemExit("versionCode missing")
