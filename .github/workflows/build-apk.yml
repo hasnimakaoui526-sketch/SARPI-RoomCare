@@ -424,15 +424,9 @@ jobs:
         shell: bash
         run: python3 build-source/patch_worker_bags.py
 
-      - name: Temporary source snapshot for persistence hardening
-        uses: actions/upload-artifact@v4
-        with:
-          name: SARPI-app-source-snapshot
-          path: |
-            app/src/main/java/
-            app/src/main/AndroidManifest.xml
-            app/build.gradle
-          retention-days: 1
+      - name: Add durable multi-layer state persistence
+        shell: bash
+        run: python3 build-source/patch_persistent_data.py
 
       - name: Align Java and Kotlin JVM targets
         shell: bash
