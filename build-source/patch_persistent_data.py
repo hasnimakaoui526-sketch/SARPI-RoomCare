@@ -80,4 +80,24 @@ g = g[:m.start(1)] + str(int(m.group(1)) + 1) + g[m.end(1):]
 g, count = re.subn(r"versionName\s+['\"][^'\"]+['\"]", "versionName '2.1'", g, count=1)
 if count != 1:
     raise SystemExit("versionName not found")
+if "signingConfigs {" not in g:
+    anchor = "android {"
+    signing = """android {
+    signingConfigs {
+        sarpiStable {
+            storeFile file(System.getProperty("user.home") + "/.android/sarpi-roomcare.keystore")
+            storePassword "sarpi-roomcare-2026"
+            keyAlias "sarpi-roomcare"
+            keyPassword "sarpi-roomcare-2026"
+        }
+    }
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.sarpiStable
+        }
+    }
+"""
+    if anchor not in g:
+        raise SystemExit("android block missing for stable signing")
+    g = g.replace(anchor, signing, 1)
 gradle.write_text(g, encoding="utf-8")
