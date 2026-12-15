@@ -444,34 +444,16 @@ jobs:
         shell: bash
         run: python3 build-source/patch_cloud_sync.py
 
-      - name: Capture reconstructed app source for safe room separation work
+      - name: Apply two-residence room separation and complete room profiles
         shell: bash
         run: |
-          mkdir -p /tmp/sarpi-room-source
-          cp app/src/main/assets/index.html /tmp/sarpi-room-source/index.html
-          cp app/src/main/java/com/sarpi/roomcare/MainActivity.kt /tmp/sarpi-room-source/MainActivity.kt
-          cp app/build.gradle /tmp/sarpi-room-source/app-build.gradle
           python3 - <<'PY'
           from pathlib import Path
-          import re
-          p=Path('/tmp/sarpi-room-source/index.html')
-          s=p.read_text()
-          names=['roomsPage','roomPage','room','materialsPage','distribution','supplyReceived','render','bind','save','load']
-          out=[]
-          for name in names:
-              hits=list(re.finditer(r'function\s+'+re.escape(name)+r'\s*\(',s))
-              out.append(f'### {name}: {len(hits)} matches')
-              for m in hits[:8]:
-                  out.append(s[max(0,m.start()-160):min(len(s),m.start()+3200)])
-          Path('/tmp/sarpi-room-source/room-function-index.txt').write_text('\n\n'.join(out))
+          payload = Path("build-source/patch_residences.py.gz.b64").read_text(encoding="utf-8")
+          Path("/tmp/patch_residences.py.gz").write_bytes(payload.encode("latin1"))
           PY
-      - name: Upload reconstructed source inspection
-        uses: actions/upload-artifact@v4
-        with:
-          name: SARPI-RoomCare-source-inspection
-          path: /tmp/sarpi-room-source/
-          if-no-files-found: error
-          retention-days: 3
+          gzip -dc /tmp/patch_residences.py.gz > build-source/patch_residences.py
+          python3 build-source/patch_residences.py
 
       - name: Align Java and Kotlin JVM targets
         shell: bash
