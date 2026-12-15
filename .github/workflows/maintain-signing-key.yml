@@ -1,0 +1,31 @@
+name: Maintain SARPI update signing identity
+
+on:
+  schedule:
+    - cron: '17 2 1,7,13,19,25,31 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  maintain-signing-key:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restore persistent Android debug signing identity
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: sarpi-roomcare-debug-signing-v1
+
+      - name: Recreate signing identity only if cache is missing
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
