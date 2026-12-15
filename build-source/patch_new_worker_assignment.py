@@ -37,6 +37,10 @@ feature=r"""
 #sarpi-new-worker .nw-submit:disabled{opacity:.45}
 #sarpi-new-worker .nw-message{min-height:18px;margin-top:10px;text-align:center;color:#e8c77f;font-size:11px;line-height:1.7}
 #sarpi-new-worker .nw-result{margin-top:12px;padding:13px;border:1px solid #557e5c;border-radius:13px;background:#14271b;text-align:center;color:#b9e8c1;font-size:13px;line-height:1.9}
+#sarpi-new-worker .nw-confirm-row{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:13px}
+#sarpi-new-worker .nw-confirm,#sarpi-new-worker .nw-cancel{height:46px;border-radius:12px;font:inherit;font-size:12px;font-weight:900}
+#sarpi-new-worker .nw-confirm{border:1px solid #e3c47e;background:linear-gradient(100deg,#a77e3d,#f0d394);color:#17120a}
+#sarpi-new-worker .nw-cancel{border:1px solid #665333;background:#171719;color:#edcf8d}
 </style>
 <section id="sarpi-new-worker" aria-label="تخصيص سرير لعامل جديد">
  <div class="nw-card">
@@ -61,7 +65,8 @@ feature=r"""
  function open(){panel.classList.add('open');candidate=null;$('nw-name').value='';$('nw-bed-preview').style.display='none';$('nw-assign').textContent='عرض السرير المتاح';$('nw-message').textContent='سيبحث داخل الإقامة التي اخترتها فقط، ولن يسكن العامل دون تأكيدك.';$('nw-name').focus()}
  document.addEventListener('click',e=>{if(e.target.closest('#sarpi-new-worker-launch'))open()});
  $('nw-close').addEventListener('click',close);
- panel.querySelectorAll('[data-nw-res]').forEach(b=>b.addEventListener('click',()=>{residence=b.dataset.nwRes;candidate=null;$('nw-bed-preview').style.display='none';$('nw-assign').textContent='عرض السرير المتاح';panel.querySelectorAll('[data-nw-res]').forEach(x=>x.classList.toggle('active',x===b));$('nw-message').textContent='تم اختيار '+(residence==='res1'?'الإقامة الأولى':'الإقامة الثانية')+'.'}));
+ panel.querySelectorAll('[data-nw-res]').forEach(b=>b.addEventListener('click',()=>{residence=b.dataset.nwRes;candidate=null;$('nw-bed-preview').style.display='none';$('nw-assign').style.display='';$('nw-assign').textContent='عرض السرير المتاح';panel.querySelectorAll('[data-nw-res]').forEach(x=>x.classList.toggle('active',x===b));$('nw-message').textContent='تم اختيار '+(residence==='res1'?'الإقامة الأولى':'الإقامة الثانية')+'.'}));
+ $('nw-name').addEventListener('input',()=>{if(candidate){candidate=null;$('nw-bed-preview').style.display='none';$('nw-assign').style.display='';$('nw-assign').textContent='عرض السرير المتاح';$('nw-message').textContent='تغير الاسم. اعرض السرير من جديد.'}});
  $('nw-assign').addEventListener('click',async()=>{
   if(busy)return;
   const name=$('nw-name').value.trim();
@@ -75,15 +80,19 @@ feature=r"""
    candidate={room:target,bedIndex,name,residence};
    $('nw-bed-preview').style.display='block';
    $('nw-bed-preview').innerHTML='<div style="font-size:38px;line-height:1.2">🛏️</div><div style="margin-top:8px;color:#f1d69a;font-weight:900;font-size:15px">تم العثور على سرير فارغ</div><div style="margin-top:8px;color:#f5ead5;font-size:14px">غرفة <strong>'+esc(target.number)+'</strong> · السرير <strong>'+(bedIndex+1)+'</strong></div><div style="margin-top:5px;color:#c4b18a;font-size:12px">'+(residence==='res1'?'الإقامة الأولى':'الإقامة الثانية')+'</div><div style="margin-top:8px;color:#c4b18a;font-size:12px">العامل: '+esc(name)+'</div>';
-   $('nw-assign').textContent='نعم، أسكنه في هذا السرير';
-   $('nw-message').textContent='راجع موقع السرير، ثم اضغط نعم لتأكيد التسكين.';
+   $('nw-bed-preview').insertAdjacentHTML('beforeend','<div class="nw-confirm-row"><button type="button" class="nw-confirm" id="nw-confirm">نعم، أسكنه في هذا السرير</button><button type="button" class="nw-cancel" id="nw-cancel">إلغاء</button></div>');
+   $('nw-assign').style.display='none';
+   $('nw-confirm').addEventListener('click',()=>{if(candidate)$('nw-assign').click()});
+   $('nw-cancel').addEventListener('click',()=>{candidate=null;$('nw-bed-preview').style.display='none';$('nw-assign').style.display='';$('nw-assign').textContent='عرض السرير المتاح';$('nw-message').textContent='تم الإلغاء. لم يتم تسجيل العامل أو تغيير أي سرير.'});
+   $('nw-message').textContent='راجع موقع السرير. لن يتم تسجيل العامل إلا عند ضغط زر التأكيد الصريح.';
    return;
   }
-  if(candidate.name!==name||candidate.residence!==residence){candidate=null;$('nw-bed-preview').style.display='none';$('nw-assign').textContent='عرض السرير المتاح';$('nw-message').textContent='تغير الاسم أو الإقامة. اعرض السرير من جديد.';return}
+  if(candidate.name!==name||candidate.residence!==residence){candidate=null;$('nw-bed-preview').style.display='none';$('nw-assign').style.display='';$('nw-assign').textContent='عرض السرير المتاح';$('nw-message').textContent='تغير الاسم أو الإقامة. اعرض السرير من جديد.';return}
   const target=candidate.room,bedIndex=candidate.bedIndex;
   const people=Array.isArray(target.people)?target.people:[];
-  if(String(people[bedIndex]||'').trim()){candidate=null;$('nw-bed-preview').style.display='none';$('nw-assign').textContent='عرض السرير المتاح';$('nw-message').textContent='هذا السرير لم يعد فارغاً. ابحث عن سرير آخر.';return}
+  if(String(people[bedIndex]||'').trim()){candidate=null;$('nw-bed-preview').style.display='none';$('nw-assign').style.display='';$('nw-assign').textContent='عرض السرير المتاح';$('nw-message').textContent='هذا السرير لم يعد فارغاً. ابحث عن سرير آخر.';return}
   busy=true;$('nw-assign').disabled=true;$('nw-assign').textContent='جارٍ تأكيد التسكين…';
+  const hadPeopleArray=Array.isArray(target.people);const previousPeople=hadPeopleArray?target.people.slice():null;
   try{
    if(!Array.isArray(target.people))target.people=[];
    target.people[bedIndex]=name;
@@ -93,8 +102,8 @@ feature=r"""
    $('nw-bed-preview').style.display='none';
    $('nw-assign').textContent='تم التسكين ✓';
    setTimeout(()=>{close();const launch=document.getElementById('sarpi-bedfinder-launch');if(launch)launch.click()},1250);
-  }catch(err){target.people[bedIndex]='';$('nw-message').textContent='تعذر حفظ التسكين. لم يكتمل الحفظ.';console.error('SARPI new worker assignment failed',err);candidate=null;$('nw-bed-preview').style.display='none'}
-  finally{busy=false;$('nw-assign').disabled=false;if($('nw-assign').textContent!=='تم التسكين ✓')$('nw-assign').textContent='عرض السرير المتاح'}
+  }catch(err){if(hadPeopleArray)target.people=previousPeople;else delete target.people;$('nw-message').textContent='تعذر حفظ التسكين. لم يكتمل الحفظ.';console.error('SARPI new worker assignment failed',err);candidate=null;$('nw-bed-preview').style.display='none'}
+  finally{busy=false;$('nw-assign').disabled=false;if($('nw-assign').textContent!=='تم التسكين ✓'){$('nw-assign').style.display='';$('nw-assign').textContent='عرض السرير المتاح'}}
  });;
 })();
 </script>
