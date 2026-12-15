@@ -524,6 +524,41 @@ jobs:
         shell: bash
         run: python3 build-source/patch_layout_menu.py
 
+      - name: Validate all embedded JavaScript syntax
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class ScriptParser(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.inside = False
+                  self.parts = []
+                  self.current = []
+              def handle_starttag(self, tag, attrs):
+                  if tag == "script":
+                      self.inside = True
+                      self.current = []
+              def handle_endtag(self, tag):
+                  if tag == "script" and self.inside:
+                      self.parts.append("".join(self.current))
+                      self.inside = False
+              def handle_data(self, data):
+                  if self.inside:
+                      self.current.append(data)
+          parser = ScriptParser()
+          parser.feed(Path("app/src/main/assets/index.html").read_text(encoding="utf-8"))
+          if len(parser.parts) < 2:
+              raise SystemExit(f"Expected separate app and room-plan scripts; found {len(parser.parts)}.")
+          for i, source in enumerate(parser.parts):
+              if not source.strip():
+                  raise SystemExit(f"Inline script {i} is empty.")
+              Path(f"/tmp/sarpi-inline-{i}.js").write_text(source, encoding="utf-8")
+          print(f"Extracted {len(parser.parts)} independent inline scripts.")
+          PY
+          for file in /tmp/sarpi-inline-*.js; do node --check "$file"; done
+
       - name: Verify two-residence source and release metadata
         shell: bash
         run: |
