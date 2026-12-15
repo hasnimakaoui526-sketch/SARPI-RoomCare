@@ -150,6 +150,20 @@ if "id=\"cloudSyncStatus\"" not in s:
 
 html.write_text(s, encoding="utf-8")
 
+# Allow the WebView to reach the HTTPS sync API and detect connectivity changes.
+manifest = Path("app/src/main/AndroidManifest.xml")
+m = manifest.read_text(encoding="utf-8")
+root = '<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
+if root not in m:
+    raise SystemExit("Android manifest root not found")
+permissions = []
+for permission in ("android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"):
+    if permission not in m:
+        permissions.append('    <uses-permission android:name="' + permission + '" />')
+if permissions:
+    m = m.replace(root, root + "\\n" + "\\n".join(permissions), 1)
+manifest.write_text(m, encoding="utf-8")
+
 # Bump the installable APK version while retaining the existing signing identity.
 gradle = Path("app/build.gradle")
 g = gradle.read_text(encoding="utf-8")
