@@ -101,4 +101,16 @@ if n!=1: raise SystemExit("Bed finder section anchor missing.")
 s,n=re.subn(r'<script>\s*/\*\s*SARPI-BED-FINDER-ELITE-V1\s*\*/.*?</script>',lambda _:js.strip(),s,count=1,flags=re.S)
 if n!=1: raise SystemExit("Bed finder script anchor missing.")
 p.write_text(s,encoding="utf-8")
+
+# Advance Android package metadata so this is installable as a proper update.
+g=Path("app/build.gradle")
+build=g.read_text(encoding="utf-8")
+m=re.search(r"versionCode\\s+(\\d+)",build)
+if not m: raise SystemExit("APK versionCode not found.")
+build=build[:m.start(1)]+str(int(m.group(1))+1)+build[m.end(1):]
+vm=re.search(r"versionName\\s+['\\"]([^'\\"]+)['\\"]",build)
+if not vm: raise SystemExit("APK versionName not found.")
+build=build[:vm.start(1)]+"2.13"+build[vm.end(1):]
+g.write_text(build,encoding="utf-8")
 print("PASS: premium fixed-screen bed finder installed; six rooms per page, no vertical room-list scrolling.")
+print("PASS: release metadata advanced to 2.13.")
