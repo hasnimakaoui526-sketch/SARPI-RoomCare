@@ -455,6 +455,30 @@ jobs:
           PY
           gzip -dc /tmp/patch_residences.py.gz > build-source/patch_residences.py
           python3 build-source/patch_residences.py
+          # Repair the room seeding migration: always fill missing room numbers
+          # without replacing existing rooms or their attached records.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/assets/index.html")
+          s = p.read_text(encoding="utf-8")
+          old = """let residenceSeeded=false;
+           if(db.rooms.length===0&&!db.__sarpiResidencesSeeded){
+            for(let n=1;n<=40;n++)db.rooms.push({id:'res1-room-'+String(n).padStart(2,'0'),number:String(n),residenceId:'res1',residenceName:'الإقامة الأولى',kind:'workers',status:'open',people:[]});
+            for(let n=1;n<=20;n++)db.rooms.push({id:'res2-room-'+String(n).padStart(2,'0'),number:String(n),residenceId:'res2',residenceName:'الإقامة الثانية',kind:'workers',status:'open',people:[]});
+            db.__sarpiResidencesSeeded=true;residenceSeeded=true;
+           }
+           db.rooms.forEach(r=>{if(!r.residenceId){r.residenceId='res1';r.residenceName='الإقامة الأولى';residenceSeeded=true;}if(!Array.isArray(r.people))r.people=[];});"""
+          new = """let residenceSeeded=false;
+           db.rooms.forEach(r=>{if(!r.residenceId){r.residenceId='res1';r.residenceName='الإقامة الأولى';residenceSeeded=true;}if(!Array.isArray(r.people))r.people=[];});
+           const requiredResidences=[{id:'res1',name:'الإقامة الأولى',count:40},{id:'res2',name:'الإقامة الثانية',count:20}];
+           requiredResidences.forEach(res=>{for(let n=1;n<=res.count;n++){const number=String(n);const exists=db.rooms.some(r=>r.residenceId===res.id&&String(r.number)===number);if(!exists){db.rooms.push({id:res.id+'-room-'+number.padStart(2,'0'),number,residenceId:res.id,residenceName:res.name,kind:'workers',status:'open',people:[]});residenceSeeded=true;}}});
+           db.__sarpiResidencesSeeded=true;"""
+          if old not in s:
+              raise SystemExit("Expected original residence seeding block was not found; no source changes made.")
+          s=s.replace(old,new,1)
+          p.write_text(s,encoding="utf-8")
+          print("Residence repair migration installed: ensures all 40 + 20 rooms idempotently.")
+          PY
           python3 - <<'PY'
           from pathlib import Path
           import re
