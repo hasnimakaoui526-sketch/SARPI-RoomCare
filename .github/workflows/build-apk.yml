@@ -575,7 +575,7 @@ jobs:
             "separate room details": "تفاصيل الغرفة" in s or "بيانات الغرفة" in s,
             "dedicated room plan menu": 'id="sarpi-layout-launch"' in s and "مخطط الغرف" in s,
             "room plan save and edit state": 'id="sl-save-plan"' in s and "saved:isSaved" in s and "isSaved=db.roomLayout.saved===true" in s,
-            "saved room icons open real room details": "showRoomInfo(o)" in s and "row.residenceId===layoutResidence" in s and "فتح ملف الغرفة بالكامل" in s,
+            "saved room icons open real room details": "showRoomInfo(o)" in s and "r.residenceId===layoutResidence" in s and "فتح ملف الغرفة بالكامل" in s,
             "saved icons are not draggable": "if(isSaved)return;const g=e.target.closest('.sl-room')" in s,
             "both residence plan selectors": 'data-layout-residence="res1"' in s and 'data-layout-residence="res2"' in s,
             "original 20x12 plan and entrance": 'viewBox="0 0 600 360"' in s and 'X=20,Y=20,CW=28,CH=28,COLS=20,ROWS=12' in s and 'x="578" y="267" width="14" height="48"' in s,
