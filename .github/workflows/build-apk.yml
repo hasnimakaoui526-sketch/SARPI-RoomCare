@@ -512,6 +512,10 @@ jobs:
           g.write_text(build, encoding="utf-8")
           PY
 
+      - name: Lock phone layout and refine luxury room icons
+        shell: bash
+        run: python3 build-source/patch_fixed_phone_ui.py
+
       - name: Verify two-residence source and release metadata
         shell: bash
         run: |
