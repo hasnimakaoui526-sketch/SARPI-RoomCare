@@ -1,0 +1,91 @@
+from pathlib import Path
+import re
+
+p=Path("app/src/main/assets/index.html")
+s=p.read_text(encoding="utf-8")
+if "SARPI-NEW-WORKER-ASSIGNMENT-V1" in s:
+    raise SystemExit("New worker assignment already applied.")
+
+# Add a dedicated home-screen action without altering existing modules.
+anchor='<button class="module-card" id="sarpi-bedfinder-launch"'
+i=s.find(anchor)
+if i<0: raise SystemExit("Bed finder home icon anchor missing")
+end=s.find('</button>',i)
+if end<0: raise SystemExit("Bed finder home icon closing tag missing")
+end+=len('</button>')
+card='''\n<button class="module-card" id="sarpi-new-worker-launch" type="button"><span class="module-emblem">♙</span><span class="module-copy"><small>07 · SMART BED ASSIGNMENT</small><strong>عامل جديد</strong><span>تسجيل عامل وتخصيص سرير فارغ.</span></span><span class="module-arrow">‹</span></button>'''
+s=s[:end]+card+s[end:]
+
+feature=r"""
+<style id="sarpi-new-worker-style">
+#sarpi-new-worker{position:fixed;inset:0;z-index:100020;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(3,5,9,.88);backdrop-filter:blur(12px);direction:rtl;color:#f4ead4}
+#sarpi-new-worker.open{display:flex}
+#sarpi-new-worker *{box-sizing:border-box}
+#sarpi-new-worker .nw-card{position:relative;width:min(100%,410px);padding:23px 19px 19px;border:1px solid #9a7842;border-radius:24px;background:radial-gradient(ellipse at 50% -15%,#594322,#1b1915 48%,#0d1016 100%);box-shadow:0 24px 80px #000b,inset 0 1px #fff2}
+#sarpi-new-worker .nw-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:19px}
+#sarpi-new-worker .nw-title{font-size:19px;font-weight:900;color:#f3d79b}
+#sarpi-new-worker .nw-sub{font-size:10px;color:#aa9b7d;margin-top:4px}
+#sarpi-new-worker .nw-close{width:36px;height:36px;border:1px solid #665333;border-radius:11px;background:#171719;color:#edcf8d;font-size:20px}
+#sarpi-new-worker .nw-label{display:block;margin:15px 2px 8px;color:#d7c49a;font-size:12px;font-weight:800}
+#sarpi-new-worker .nw-residences{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#sarpi-new-worker .nw-res{min-height:58px;border:1px solid #5c4b30;border-radius:13px;background:linear-gradient(145deg,#1c1b19,#111319);color:#c8b78f;font:inherit;font-size:12px;font-weight:800}
+#sarpi-new-worker .nw-res.active{border-color:#e0bd75;background:linear-gradient(145deg,#574221,#211a10);color:#ffe7b2;box-shadow:0 5px 18px #0006}
+#sarpi-new-worker .nw-name{width:100%;height:49px;border:1px solid #6a5737;border-radius:13px;background:#101216;color:#fff;padding:0 13px;font:inherit;font-size:14px;outline:none}
+#sarpi-new-worker .nw-name:focus{border-color:#e0bd75;box-shadow:0 0 0 2px #d8b66c22}
+#sarpi-new-worker .nw-name::placeholder{color:#8f8777}
+#sarpi-new-worker .nw-submit{width:100%;height:50px;margin-top:20px;border:1px solid #e3c47e;border-radius:14px;background:linear-gradient(100deg,#a77e3d,#f0d394);color:#17120a;font:inherit;font-size:14px;font-weight:900;box-shadow:0 7px 22px #0007}
+#sarpi-new-worker .nw-submit:disabled{opacity:.45}
+#sarpi-new-worker .nw-message{min-height:18px;margin-top:10px;text-align:center;color:#e8c77f;font-size:11px;line-height:1.7}
+#sarpi-new-worker .nw-result{margin-top:12px;padding:13px;border:1px solid #557e5c;border-radius:13px;background:#14271b;text-align:center;color:#b9e8c1;font-size:13px;line-height:1.9}
+</style>
+<section id="sarpi-new-worker" aria-label="تخصيص سرير لعامل جديد">
+ <div class="nw-card">
+  <div class="nw-head"><div><div class="nw-title">♙ عامل جديد</div><div class="nw-sub">تسجيل العامل وتخصيص سريره مباشرة</div></div><button type="button" class="nw-close" id="nw-close">×</button></div>
+  <label class="nw-label">اختر الإقامة أولاً</label>
+  <div class="nw-residences"><button type="button" class="nw-res active" data-nw-res="res1">Ⅰ<br>الإقامة الأولى</button><button type="button" class="nw-res" data-nw-res="res2">Ⅱ<br>الإقامة الثانية</button></div>
+  <label class="nw-label" for="nw-name">اسم العامل</label>
+  <input id="nw-name" class="nw-name" type="text" maxlength="90" autocomplete="name" placeholder="اكتب الاسم الكامل للعامل">
+  <button type="button" class="nw-submit" id="nw-assign">تخصيص أول سرير فارغ</button>
+  <div class="nw-message" id="nw-message">سيبحث داخل الإقامة التي اخترتها فقط.</div>
+ </div>
+</section>
+<script>
+/* SARPI-NEW-WORKER-ASSIGNMENT-V1 */
+(()=>{
+ const panel=document.getElementById('sarpi-new-worker');if(!panel||panel.dataset.ready)return;panel.dataset.ready='1';
+ let residence='res1',busy=false;
+ const $=id=>document.getElementById(id);
+ const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ function close(){panel.classList.remove('open')}
+ function open(){panel.classList.add('open');$('nw-name').value='';$('nw-message').textContent='سيبحث داخل الإقامة التي اخترتها فقط.';$('nw-name').focus()}
+ document.addEventListener('click',e=>{if(e.target.closest('#sarpi-new-worker-launch'))open()});
+ $('nw-close').addEventListener('click',close);
+ panel.querySelectorAll('[data-nw-res]').forEach(b=>b.addEventListener('click',()=>{residence=b.dataset.nwRes;panel.querySelectorAll('[data-nw-res]').forEach(x=>x.classList.toggle('active',x===b));$('nw-message').textContent='تم اختيار '+(residence==='res1'?'الإقامة الأولى':'الإقامة الثانية')+'.'}));
+ $('nw-assign').addEventListener('click',async()=>{
+  if(busy)return;
+  const name=$('nw-name').value.trim();
+  if(!name){$('nw-message').textContent='اكتب اسم العامل أولاً.';$('nw-name').focus();return}
+  if(!Array.isArray(db.rooms)){$('nw-message').textContent='تعذر قراءة بيانات الغرف.';return}
+  const rooms=db.rooms.filter(r=>r.residenceId===residence&&r.status==='open').sort((a,b)=>Number(a.number)-Number(b.number));
+  let target=null,bedIndex=-1;
+  for(const room of rooms){if(!Array.isArray(room.people))room.people=[];for(let i=0;i<2;i++){if(!String(room.people[i]||'').trim()){target=room;bedIndex=i;break}}if(target)break}
+  if(!target){$('nw-message').textContent='لا يوجد سرير فارغ في الإقامة المختارة.';return}
+  busy=true;$('nw-assign').disabled=true;$('nw-assign').textContent='جارٍ حفظ التخصيص…';
+  try{
+   target.people[bedIndex]=name;
+   await save();
+   $('nw-message').innerHTML='<div class="nw-result">تم تخصيص السرير بنجاح<br><strong>غرفة '+esc(target.number)+' · السرير '+(bedIndex+1)+'</strong><br>'+esc(name)+'<br><small>'+(residence==='res1'?'الإقامة الأولى':'الإقامة الثانية')+'</small></div>';
+   $('nw-assign').textContent='تم التخصيص ✓';
+   setTimeout(()=>{close();const launch=document.getElementById('sarpi-bedfinder-launch');if(launch)launch.click()},1250);
+  }catch(err){target.people[bedIndex]='';$('nw-message').textContent='تعذر حفظ التخصيص. حاول مجدداً.';console.error('SARPI new worker assignment failed',err)}
+  finally{busy=false;$('nw-assign').disabled=false;if($('nw-assign').textContent!=='تم التخصيص ✓')$('nw-assign').textContent='تخصيص أول سرير فارغ'}
+ });
+})();
+</script>
+"""
+# Insert before the document closing body so db/save are already initialized by the app's scripts.
+pos=s.lower().rfind("</body>")
+if pos<0: raise SystemExit("HTML body closing tag missing")
+s=s[:pos]+feature+s[pos:]
+p.write_text(s,encoding="utf-8")
+print("PASS: dedicated new-worker screen added; residence-first assignment and first available bed search.")
