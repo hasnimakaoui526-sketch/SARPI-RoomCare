@@ -560,22 +560,18 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
           p = Path("app/src/main/assets/index.html")
           s = p.read_text(encoding="utf-8")
-          css = "\\n/* Home module cards: icon and title only */\\n.module-copy>small,.module-copy>span{display:none!important}\\n"
+          css = "\n/* Home module cards: icon and title only */\n.module-copy>small,.module-copy>span{display:none!important}\n"
           if "Home module cards: icon and title only" not in s:
               if "</style>" not in s: raise SystemExit("Style closing tag not found")
               s = s.replace("</style>", css + "</style>", 1)
           p.write_text(s, encoding="utf-8")
-          print("Home cards now show only their icon and title; navigation and functionality unchanged.")
           g = Path("app/build.gradle")
-          build = g.read_text(encoding="utf-8")
-          build, n = re.subn(r"versionCode\\s+\\d+", "versionCode 2802", build, count=1)
-          if n != 1: raise SystemExit("Could not update versionCode")
-          build, n = re.subn(r"versionName\\s+['\\\"][^'\\\"]+['\\\"]", "versionName '3.0'", build, count=1)
-          if n != 1: raise SystemExit("Could not update versionName")
-          g.write_text(build, encoding="utf-8")
+          lines = g.read_text(encoding="utf-8").splitlines()
+          lines = ["    versionCode 2802" if line.strip().startswith("versionCode ") else "    versionName '3.0'" if line.strip().startswith("versionName ") else line for line in lines]
+          g.write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print("Home cards now show only their icon and title.")
           PY
 
       - name: Validate all embedded JavaScript syntax
