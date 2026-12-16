@@ -536,6 +536,33 @@ jobs:
         shell: bash
         run: python3 build-source/patch_new_worker_assignment.py
 
+      - name: Remove home intro banner only
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("app/src/main/assets/index.html")
+          s = p.read_text(encoding="utf-8")
+          pattern = r"function homePage\\(\\)\\{(.*?)return \`<section class=\\\"home-intro\\\">.*?</section>\\n<div class=\\\"home-stats\\\">"
+          m = re.search(pattern, s, flags=re.S)
+          if not m:
+              raise SystemExit("Home intro banner anchor not found; refusing to change unrelated UI.")
+          replacement = "function homePage(){const opened=db.rooms.filter(r=>r.status==='open').length;const photos=db.notes.reduce((a,n)=>a+(n.photos||[]).length,0);return \`<div class=\\\"home-stats\\\">"
+          s = s[:m.start()] + replacement + s[m.end():]
+          p.write_text(s, encoding="utf-8")
+          print("Removed only the home intro banner; all home cards and modules retained.")
+          g = Path("app/build.gradle")
+          build = g.read_text(encoding="utf-8")
+          build, n = re.subn(r"versionCode\\s+\\d+", "versionCode 2801", build, count=1)
+          if n != 1:
+              raise SystemExit("Could not increment APK versionCode safely.")
+          build, n = re.subn(r"versionName\\s+['\\\"][^'\\\"]+['\\\"]", "versionName '2.9'", build, count=1)
+          if n != 1:
+              raise SystemExit("Could not update APK versionName safely.")
+          g.write_text(build, encoding="utf-8")
+          PY
+
       - name: Validate all embedded JavaScript syntax
         shell: bash
         run: |
