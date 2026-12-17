@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: sarpi-roomcare-signing-identity
@@ -737,6 +737,23 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Prepare permanent worker download
+        shell: bash
+        run: cp app/build/outputs/apk/debug/app-debug.apk SARPI-RoomCare.apk
+
+      - name: Publish permanent worker download page asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: sarpi-roomcare-latest
+          name: SARPI RoomCare — Latest
+          body: |
+            الإصدار الرسمي للعاملين في SARPI RoomCare.
+            حمّل ملف APK وثبّته فوق النسخة الحالية دون حذف التطبيق أو مسح بياناته.
+          target_commitish: ${{ github.sha }}
+          files: SARPI-RoomCare.apk
+          overwrite_files: true
+          make_latest: true
 
   desktop:
     name: Build Windows desktop app
