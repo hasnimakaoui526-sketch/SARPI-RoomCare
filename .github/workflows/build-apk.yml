@@ -586,9 +586,10 @@ jobs:
           import re
           p=Path("app/build.gradle")
           s=p.read_text(encoding="utf-8")
-          if not re.search(r"versionCode\\s+3000",s): raise SystemExit("Expected base versionCode 3000 was not found.")
-          s=re.sub(r"versionCode\\s+3000","versionCode 3001",s,count=1)
-          s=re.sub(r"versionName\\s+['\\\"]3\\.0['\\\"]","versionName '3.1'",s,count=1)
+          if "versionCode 3000" not in s: raise SystemExit("Expected base versionCode 3000 was not found.")
+          if "versionName '3.0'" not in s: raise SystemExit("Expected base versionName 3.0 was not found.")
+          s=s.replace("versionCode 3000","versionCode 3001",1)
+          s=s.replace("versionName '3.0'","versionName '3.1'",1)
           p.write_text(s,encoding="utf-8")
           print("Worker ID scanner release: versionCode 3001, versionName 3.1")
           PY
