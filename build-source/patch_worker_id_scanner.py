@@ -2,7 +2,7 @@ from pathlib import Path
 
 p = Path("app/src/main/assets/index.html")
 s = p.read_text(encoding="utf-8")
-if "SARPI-WORKER-ID-SCANNER-V2" in s:
+if "SARPI-WORKER-ID-SCANNER-V3" in s:
     raise SystemExit("Worker ID scanner is already applied.")
 
 old = '<label class="nw-label" for="nw-name">اسم العامل</label>\n  <input id="nw-name" class="nw-name" type="text" maxlength="90" autocomplete="name" placeholder="اكتب الاسم الكامل للعامل">'
@@ -15,6 +15,7 @@ new = """<label class="nw-label">مسح بطاقة التعريف الوطنية
     <div style="position:absolute;left:5%;top:25%;width:90%;height:50%;border:2px solid #e6c77e;border-radius:12px;box-shadow:0 0 0 999px #0003;pointer-events:none"></div>
    </div>
    <div id="nw-ocr-status" class="nw-message" aria-live="polite" style="max-width:520px;text-align:center">سيبدأ التعرف تلقائياً عند ظهور البطاقة.</div>
+   <button type="button" class="nw-submit" id="nw-camera-retry" style="max-width:520px;background:#9a793d;color:#fff4d7">إعادة المحاولة</button>
    <button type="button" class="nw-submit" id="nw-camera-close" style="max-width:520px;background:#24262b;color:#f3e6c7">إغلاق الكاميرا</button>
   </div>
   <label class="nw-label" for="nw-name">الاسم واللقب (قابل للتصحيح)</label>
@@ -31,12 +32,13 @@ s = s.replace(old, new, 1)
 lib_anchor = "<script>\n/* SARPI-NEW-WORKER-ASSIGNMENT-V1 */"
 if lib_anchor not in s:
     raise SystemExit("New worker assignment script anchor missing.")
-s = s.replace(lib_anchor, '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>\n<script>\n/* SARPI-NEW-WORKER-ASSIGNMENT-V1 */\n/* SARPI-WORKER-ID-SCANNER-V1 */', 1)
+s = s.replace(lib_anchor, '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>\n<script>\n/* SARPI-NEW-WORKER-ASSIGNMENT-V1 */\n/* SARPI-WORKER-ID-SCANNER-V1 */\n/* SARPI-WORKER-ID-SCANNER-V3 */', 1)
 
 js_anchor = " $('nw-name').addEventListener('input',()=>{if(candidate)"
 scanner_js = r"""
  const scanButton=$('nw-scan-card'),cameraPanel=$('nw-camera-panel'),video=$('nw-camera-video');
  let cameraStream=null,ocrWorker=null,scanLoopActive=false;
+ const waitForScan=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  const normalizeDigits=v=>String(v||'').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
  function valueNear(lines,pattern){
   for(let i=0;i<lines.length;i++){
@@ -48,10 +50,11 @@ scanner_js = r"""
   }
   return '';
  }
- function stopCardCamera(){
+ function stopCardCamera(hidePanel=true){
   scanLoopActive=false;
   if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;}
-  video.srcObject=null;cameraPanel.style.display='none';
+  video.srcObject=null;
+  if(hidePanel)cameraPanel.style.display='none';
  }
  function fillCardFields(raw){
   const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
@@ -73,45 +76,111 @@ scanner_js = r"""
   if(numberCandidates.length)$('nw-id-number').value=numberCandidates.sort((a,b)=>b.length-a.length)[0];
   $('nw-ocr-review').textContent='النص الذي قرأه الماسح للمراجعة:\n'+raw;
   $('nw-ocr-review').style.display='block';
-  $('nw-ocr-status').textContent='تم اكتشاف البطاقة وقراءة محتواها تلقائياً. راجع البيانات وصحّحها قبل تأكيد الحفظ.';
+  $('nw-ocr-status').textContent='تمت قراءة نص البطاقة. راجع البيانات وصحّحها قبل تأكيد الحفظ.';
   if(!full)$('nw-ocr-status').textContent+=' لم يتعرف النظام بثقة على الاسم؛ أدخله يدوياً.';
  }
+ async function ensureCardOcrWorker(){
+  if(ocrWorker)return ocrWorker;
+  $('nw-ocr-status').textContent='جارٍ تحميل محرك قراءة البطاقة واللغتين العربية والفرنسية…';
+  ocrWorker=await Tesseract.createWorker(['ara','fra'],1,{logger:m=>{
+   const status=String(m.status||'');
+   if(status==='loading tesseract core')$('nw-ocr-status').textContent='جارٍ تحميل محرك القراءة…';
+   else if(status==='loading language traineddata')$('nw-ocr-status').textContent='جارٍ تحميل ملفات اللغة العربية والفرنسية…';
+   else if(status==='initializing tesseract')$('nw-ocr-status').textContent='جارٍ تجهيز محرك القراءة…';
+   else if(status==='recognizing text'&&typeof m.progress==='number')$('nw-ocr-status').textContent='جارٍ تحليل صورة البطاقة: '+Math.round(m.progress*100)+'٪';
+  }});
+  if(typeof ocrWorker.setParameters==='function'){
+   await ocrWorker.setParameters({preserve_interword_spaces:'1'});
+  }
+  return ocrWorker;
+ }
+ function prepareCardFrame(canvas,ctx){
+  const w=video.videoWidth,h=video.videoHeight;
+  if(!w||!h)return false;
+  const sx=Math.round(w*.035),sy=Math.round(h*.04);
+  const sw=Math.max(1,Math.round(w*.93)),sh=Math.max(1,Math.round(h*.92));
+  const targetW=Math.min(1600,Math.max(1100,sw));
+  const scale=targetW/sw;
+  canvas.width=targetW;canvas.height=Math.round(sh*scale);
+  ctx.save();
+  try{
+   ctx.filter='grayscale(1) contrast(1.28) brightness(1.08)';
+   ctx.drawImage(video,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
+  }finally{ctx.restore();}
+  return true;
+ }
+ function cardTextConfidence(raw){
+  const text=String(raw||'').trim();
+  const letters=(text.match(/[A-Za-z\u0600-\u06FF]/g)||[]).length;
+  const digits=normalizeDigits(text).replace(/\D/g,'');
+  const fieldSignal=/(?:nom|pr[eé]nom|date|naissance|الجمهورية|بطاقة|التعريف|اللقب|الميلاد)/i.test(text);
+  const dateSignal=/\b(?:0?[1-9]|[12]\d|3[01])[\/.-](?:0?[1-9]|1[0-2])[\/.-](?:19|20)\d{2}\b|\b(?:19|20)\d{2}[\/.-](?:0?[1-9]|1[0-2])[\/.-](?:0?[1-9]|[12]\d|3[01])\b/.test(normalizeDigits(text));
+  return {letters,digits:digits.length,good:text.length>=18&&letters>=7&&(fieldSignal||dateSignal||digits.length>=5)};
+ }
  async function startAutomaticCardScan(){
+  stopCardCamera(false);
   $('nw-ocr-review').style.display='none';
   cameraPanel.style.display='flex';
-  $('nw-ocr-status').textContent='جارٍ طلب إذن الكاميرا…';
+  $('nw-ocr-status').textContent='جارٍ فتح الكاميرا الخلفية…';
   scanButton.disabled=true;
+  const retry=$('nw-camera-retry');
+  if(retry)retry.disabled=true;
+  scanLoopActive=true;
+  let bestRaw='',attempt=0;
   try{
-   if(!navigator.mediaDevices?.getUserMedia)throw new Error('الكاميرا المباشرة غير متاحة في هذا الإصدار من WebView.');
-   if(!window.Tesseract)throw new Error('تعذر تحميل محرك قراءة البطاقة. تحقق من اتصال الإنترنت.');
+   if(!navigator.mediaDevices?.getUserMedia)throw new Error('الكاميرا المباشرة غير مدعومة في WebView الحالي.');
+   if(!window.Tesseract)throw new Error('تعذر تحميل محرك OCR. تحقق من اتصال الإنترنت ثم أعد المحاولة.');
    cameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
-   video.srcObject=cameraStream;await video.play();
-   $('nw-ocr-status').textContent='ضع البطاقة كاملة داخل الإطار وثبّت الهاتف. يجري التعرف تلقائياً…';
-   if(!ocrWorker)ocrWorker=await Tesseract.createWorker('ara+fra+eng',1,{logger:m=>{
-    if(m.status==='recognizing text'&&typeof m.progress==='number')$('nw-ocr-status').textContent='جارٍ تحليل البطاقة تلقائياً: '+Math.round(m.progress*100)+'٪';
-   }});
-   scanLoopActive=true;
-   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
-   while(scanLoopActive&&cameraStream){
-    if(video.readyState>=2&&video.videoWidth){
-     canvas.width=video.videoWidth;canvas.height=video.videoHeight;
-     ctx.drawImage(video,0,0,canvas.width,canvas.height);
-     const result=await ocrWorker.recognize(canvas);
-     const raw=String(result.data.text||'').trim();
-     const cardSignals=/(?:carte|identit[eé]|nom|pr[eé]nom|naissance|national|الجمهورية|الجزائرية|بطاقة|التعريف|اللقب|الميلاد)/i.test(raw);
-     if(raw.length>35&&cardSignals){
-      fillCardFields(raw);stopCardCamera();break;
-     }
+   if(!scanLoopActive)return;
+   video.srcObject=cameraStream;
+   await video.play();
+   const worker=await ensureCardOcrWorker();
+   if(!scanLoopActive||!cameraStream)return;
+   const canvas=document.createElement('canvas');
+   const ctx=canvas.getContext('2d',{willReadFrequently:true});
+   if(!ctx)throw new Error('تعذر تجهيز صورة الكاميرا للتحليل.');
+   $('nw-ocr-status').textContent='ضع البطاقة كاملة داخل الإطار وثبّت الهاتف. سيقرأ التطبيق الصورة تلقائياً.';
+   const started=Date.now();
+   while(scanLoopActive&&cameraStream&&attempt<12&&Date.now()-started<120000){
+    if(video.readyState<2||!video.videoWidth){await waitForScan(250);continue;}
+    prepareCardFrame(canvas,ctx);
+    attempt++;
+    const result=await worker.recognize(canvas);
+    if(!scanLoopActive)break;
+    const raw=String(result?.data?.text||'').trim();
+    if(raw.length>bestRaw.length)bestRaw=raw;
+    const confidence=cardTextConfidence(raw);
+    if(confidence.good){
+     fillCardFields(raw);
+     stopCardCamera(false);
+     break;
     }
-    if(scanLoopActive)await new Promise(resolve=>setTimeout(resolve,900));
+    const sample=raw.replace(/\s+/g,' ').slice(0,75);
+    $('nw-ocr-status').textContent=raw.length
+      ?'المحاولة '+attempt+'/12 · تمت قراءة نص أولي، جارٍ تحسين النتيجة… '+sample
+      :'المحاولة '+attempt+'/12 · لم تظهر كتابة واضحة. قرّب البطاقة وثبّت الهاتف.';
+    await waitForScan(1100);
+   }
+   if(scanLoopActive){
+    if(bestRaw.length>=12){
+     fillCardFields(bestRaw);
+     $('nw-ocr-status').textContent='انتهى المسح بعد عدة محاولات. عُرض النص المقروء للمراجعة؛ أكمل الحقول الناقصة يدوياً.';
+    }else{
+     $('nw-ocr-status').textContent='لم تُقرأ البطاقة بوضوح. نظّف العدسة، زِد الإضاءة، واجعل البطاقة كاملة داخل الإطار ثم اضغط «إعادة المحاولة».';
+    }
+    stopCardCamera(false);
    }
   }catch(err){
-   $('nw-ocr-status').textContent=err?.message||'تعذر تشغيل الكاميرا أو قراءة البطاقة.';
-   stopCardCamera();
-  }finally{scanButton.disabled=false;}
+   $('nw-ocr-status').textContent='تعذر إكمال المسح: '+(err?.message||'خطأ غير معروف')+' · اضغط إعادة المحاولة.';
+   stopCardCamera(false);
+  }finally{
+   scanButton.disabled=false;
+   if(retry)retry.disabled=false;
+  }
  }
  scanButton.addEventListener('click',startAutomaticCardScan);
- $('nw-camera-close').addEventListener('click',stopCardCamera);
+ $('nw-camera-close').addEventListener('click',()=>stopCardCamera(true));
+ $('nw-camera-retry').addEventListener('click',startAutomaticCardScan);
 """
 if js_anchor not in s:
     raise SystemExit("New worker name input handler anchor missing.")
