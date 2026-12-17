@@ -2,14 +2,21 @@ from pathlib import Path
 
 p = Path("app/src/main/assets/index.html")
 s = p.read_text(encoding="utf-8")
-if "SARPI-WORKER-ID-SCANNER-V1" in s:
+if "SARPI-WORKER-ID-SCANNER-V2" in s:
     raise SystemExit("Worker ID scanner is already applied.")
 
 old = '<label class="nw-label" for="nw-name">اسم العامل</label>\n  <input id="nw-name" class="nw-name" type="text" maxlength="90" autocomplete="name" placeholder="اكتب الاسم الكامل للعامل">'
 new = """<label class="nw-label">مسح بطاقة التعريف الوطنية</label>
-  <button type="button" class="nw-submit" id="nw-scan-card" style="margin-top:0">▣　تصوير البطاقة واستخراج البيانات تلقائياً</button>
-  <input id="nw-card-photo" type="file" accept="image/*" capture="environment" hidden>
-  <div id="nw-ocr-status" class="nw-message" aria-live="polite">وجّه الكاميرا نحو البطاقة واجعل النص واضحاً.</div>
+  <button type="button" class="nw-submit" id="nw-scan-card" style="margin-top:0">▣　فتح الكاميرا ومسح البطاقة تلقائياً</button>
+  <div id="nw-camera-panel" style="display:none;position:fixed;inset:0;z-index:100000;background:#07090d;padding:16px;align-items:center;justify-content:center;flex-direction:column;gap:12px">
+   <div style="width:100%;max-width:520px;color:#e7ca8b;font-weight:800;text-align:center">وجّه البطاقة داخل الإطار</div>
+   <div style="position:relative;width:100%;max-width:520px;aspect-ratio:4/5;background:#000;border:2px solid #b99452;border-radius:18px;overflow:hidden">
+    <video id="nw-camera-video" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
+    <div style="position:absolute;left:5%;top:25%;width:90%;height:50%;border:2px solid #e6c77e;border-radius:12px;box-shadow:0 0 0 999px #0003;pointer-events:none"></div>
+   </div>
+   <div id="nw-ocr-status" class="nw-message" aria-live="polite" style="max-width:520px;text-align:center">سيبدأ التعرف تلقائياً عند ظهور البطاقة.</div>
+   <button type="button" class="nw-submit" id="nw-camera-close" style="max-width:520px;background:#24262b;color:#f3e6c7">إغلاق الكاميرا</button>
+  </div>
   <label class="nw-label" for="nw-name">الاسم واللقب (قابل للتصحيح)</label>
   <input id="nw-name" class="nw-name" type="text" maxlength="90" autocomplete="name" placeholder="سيُملأ تلقائياً بعد المسح">
   <label class="nw-label" for="nw-birth">تاريخ الميلاد</label>
@@ -28,7 +35,8 @@ s = s.replace(lib_anchor, '<script src="https://cdn.jsdelivr.net/npm/tesseract.j
 
 js_anchor = " $('nw-name').addEventListener('input',()=>{if(candidate)"
 scanner_js = r"""
- const scanButton=$('nw-scan-card'),photoInput=$('nw-card-photo');
+ const scanButton=$('nw-scan-card'),cameraPanel=$('nw-camera-panel'),video=$('nw-camera-video');
+ let cameraStream=null,ocrWorker=null,scanLoopActive=false;
  const normalizeDigits=v=>String(v||'').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
  function valueNear(lines,pattern){
   for(let i=0;i<lines.length;i++){
@@ -40,43 +48,70 @@ scanner_js = r"""
   }
   return '';
  }
- scanButton.addEventListener('click',()=>photoInput.click());
- photoInput.addEventListener('change',async()=>{
-  const file=photoInput.files&&photoInput.files[0];if(!file)return;
-  $('nw-ocr-review').style.display='none';
-  $('nw-ocr-status').textContent='جارٍ قراءة البطاقة على الهاتف… قد يستغرق ذلك بعض الوقت.';
-  scanButton.disabled=true;scanButton.textContent='جارٍ تحليل البطاقة…';
-  try{
-   if(!window.Tesseract)throw new Error('تعذر تحميل محرك قراءة النصوص. تحقق من اتصال الإنترنت ثم أعد المحاولة.');
-   const result=await window.Tesseract.recognize(file,'ara+fra+eng',{logger:m=>{
-    if(m.status==='recognizing text'&&typeof m.progress==='number')$('nw-ocr-status').textContent='جارٍ قراءة البطاقة: '+Math.round(m.progress*100)+'٪';
-   }});
-   const raw=String(result.data.text||'').trim();
-   if(!raw)throw new Error('لم أتمكن من قراءة النص. جرّب تصوير البطاقة بإضاءة أفضل.');
-   const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-   const surname=valueNear(lines,/(?:nom|اللقب)\s*[:：-]?/i);
-   const given=valueNear(lines,/(?:pr[eé]nom|الاسم)\s*[:：-]?/i);
-   let full=[given,surname].filter(Boolean).join(' ').trim();
-   if(full.length<3){
-    const likely=lines.filter(x=>/[A-Za-z\u0600-\u06FF]{2,}/.test(x)&&!/(?:r[eé]publique|alg[eé]rienne|carte|identit[eé]|naissance|national|nom|pr[eé]nom|الجمهورية|الجزائرية|بطاقة|التعريف|تاريخ|الميلاد)/i.test(x));
-    if(likely.length)full=likely.slice(0,2).join(' ').replace(/\s+/g,' ').trim();
-   }
-   if(full)$('nw-name').value=full;
-   const dateMatch=normalizeDigits(raw).match(/\b(?:0?[1-9]|[12]\d|3[01])[\/.-](?:0?[1-9]|1[0-2])[\/.-](?:19|20)\d{2}\b|\b(?:19|20)\d{2}[\/.-](?:0?[1-9]|1[0-2])[\/.-](?:0?[1-9]|[12]\d|3[01])\b/);
-   if(dateMatch)$('nw-birth').value=dateMatch[0];
-   const numberCandidates=normalizeDigits(raw).match(/\b\d{12,18}\b/g)||[];
-   if(numberCandidates.length)$('nw-id-number').value=numberCandidates.sort((a,b)=>b.length-a.length)[0];
-   $('nw-ocr-review').textContent='النص الذي قرأه الماسح للمراجعة:\n'+raw;
-   $('nw-ocr-review').style.display='block';
-   $('nw-ocr-status').textContent='اكتمل المسح. راجع الاسم وتاريخ الميلاد ورقم التعريف وصحّح أي خطأ قبل التأكيد.';
-   if(!full)$('nw-ocr-status').textContent+=' لم يتعرف النظام بثقة على الاسم؛ أدخله يدوياً.';
-  }catch(err){
-   $('nw-ocr-status').textContent=err&&err.message?err.message:'حدث خطأ أثناء قراءة البطاقة.';
-  }finally{
-   scanButton.disabled=false;scanButton.textContent='▣　إعادة تصوير البطاقة';
-   photoInput.value='';
+ function stopCardCamera(){
+  scanLoopActive=false;
+  if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;}
+  video.srcObject=null;cameraPanel.style.display='none';
+ }
+ function fillCardFields(raw){
+  const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  const surname=valueNear(lines,/(?:^|\s)nom\s*[:：-]?|اللقب/i);
+  const given=valueNear(lines,/(?:^|\s)pr[eé]nom\s*[:：-]?|الاسم/i);
+  let full=[given,surname].filter(Boolean).join(' ').trim();
+  if(full.length<3){
+   const likely=lines.filter(x=>/[A-Za-z\u0600-\u06FF]{2,}/.test(x)&&!/(?:r[eé]publique|alg[eé]rienne|carte|identit[eé]|naissance|national|nom|pr[eé]nom|الجمهورية|الجزائرية|بطاقة|التعريف|تاريخ|الميلاد)/i.test(x));
+   if(likely.length)full=likely.slice(0,2).join(' ').replace(/\s+/g,' ').trim();
   }
- });
+  if(full)$('nw-name').value=full;
+  const normalized=normalizeDigits(raw);
+  const dateLines=lines.filter(x=>/(?:date.{0,8}naissance|تاريخ.{0,8}الميلاد)/i.test(x));
+  const dateSource=normalizeDigits(dateLines.join(' '));
+  const datePattern=/\b(?:0?[1-9]|[12]\d|3[01])[\/.-](?:0?[1-9]|1[0-2])[\/.-](?:19|20)\d{2}\b|\b(?:19|20)\d{2}[\/.-](?:0?[1-9]|1[0-2])[\/.-](?:0?[1-9]|[12]\d|3[01])\b/;
+  const dateMatch=(dateSource.match(datePattern)||normalized.match(datePattern));
+  if(dateMatch)$('nw-birth').value=dateMatch[0];
+  const numberCandidates=normalized.match(/\b\d{12,18}\b/g)||[];
+  if(numberCandidates.length)$('nw-id-number').value=numberCandidates.sort((a,b)=>b.length-a.length)[0];
+  $('nw-ocr-review').textContent='النص الذي قرأه الماسح للمراجعة:\n'+raw;
+  $('nw-ocr-review').style.display='block';
+  $('nw-ocr-status').textContent='تم اكتشاف البطاقة وقراءة محتواها تلقائياً. راجع البيانات وصحّحها قبل تأكيد الحفظ.';
+  if(!full)$('nw-ocr-status').textContent+=' لم يتعرف النظام بثقة على الاسم؛ أدخله يدوياً.';
+ }
+ async function startAutomaticCardScan(){
+  $('nw-ocr-review').style.display='none';
+  cameraPanel.style.display='flex';
+  $('nw-ocr-status').textContent='جارٍ طلب إذن الكاميرا…';
+  scanButton.disabled=true;
+  try{
+   if(!navigator.mediaDevices?.getUserMedia)throw new Error('الكاميرا المباشرة غير متاحة في هذا الإصدار من WebView.');
+   if(!window.Tesseract)throw new Error('تعذر تحميل محرك قراءة البطاقة. تحقق من اتصال الإنترنت.');
+   cameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
+   video.srcObject=cameraStream;await video.play();
+   $('nw-ocr-status').textContent='ضع البطاقة كاملة داخل الإطار وثبّت الهاتف. يجري التعرف تلقائياً…';
+   if(!ocrWorker)ocrWorker=await Tesseract.createWorker('ara+fra+eng',1,{logger:m=>{
+    if(m.status==='recognizing text'&&typeof m.progress==='number')$('nw-ocr-status').textContent='جارٍ تحليل البطاقة تلقائياً: '+Math.round(m.progress*100)+'٪';
+   }});
+   scanLoopActive=true;
+   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
+   while(scanLoopActive&&cameraStream){
+    if(video.readyState>=2&&video.videoWidth){
+     canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+     ctx.drawImage(video,0,0,canvas.width,canvas.height);
+     const result=await ocrWorker.recognize(canvas);
+     const raw=String(result.data.text||'').trim();
+     const cardSignals=/(?:carte|identit[eé]|nom|pr[eé]nom|naissance|national|الجمهورية|الجزائرية|بطاقة|التعريف|اللقب|الميلاد)/i.test(raw);
+     if(raw.length>35&&cardSignals){
+      fillCardFields(raw);stopCardCamera();break;
+     }
+    }
+    if(scanLoopActive)await new Promise(resolve=>setTimeout(resolve,900));
+   }
+  }catch(err){
+   $('nw-ocr-status').textContent=err?.message||'تعذر تشغيل الكاميرا أو قراءة البطاقة.';
+   stopCardCamera();
+  }finally{scanButton.disabled=false;}
+ }
+ scanButton.addEventListener('click',startAutomaticCardScan);
+ $('nw-camera-close').addEventListener('click',stopCardCamera);
 """
 if js_anchor not in s:
     raise SystemExit("New worker name input handler anchor missing.")
