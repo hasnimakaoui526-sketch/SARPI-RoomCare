@@ -1,5 +1,4 @@
 from pathlib import Path
-import re
 
 p = Path("app/src/main/assets/index.html")
 s = p.read_text(encoding="utf-8")
@@ -54,19 +53,18 @@ scanner_js = r"""
    }});
    const raw=String(result.data.text||'').trim();
    if(!raw)throw new Error('لم أتمكن من قراءة النص. جرّب تصوير البطاقة بإضاءة أفضل.');
-   const lines=raw.split(/?
-/).map(x=>x.trim()).filter(Boolean);
-   const surname=valueNear(lines,/(?:nom|اللقب)s*[:：-]?/i);
-   const given=valueNear(lines,/(?:pr[eé]nom|الاسم)s*[:：-]?/i);
+   const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+   const surname=valueNear(lines,/(?:nom|اللقب)\s*[:：-]?/i);
+   const given=valueNear(lines,/(?:pr[eé]nom|الاسم)\s*[:：-]?/i);
    let full=[given,surname].filter(Boolean).join(' ').trim();
    if(full.length<3){
-    const likely=lines.filter(x=>/[A-Za-z؀-ۿ]{2,}/.test(x)&&!/(?:r[eé]publique|alg[eé]rienne|carte|identit[eé]|naissance|national|nom|pr[eé]nom|الجمهورية|الجزائرية|بطاقة|التعريف|تاريخ|الميلاد)/i.test(x));
-    if(likely.length)full=likely.slice(0,2).join(' ').replace(/s+/g,' ').trim();
+    const likely=lines.filter(x=>/[A-Za-z\u0600-\u06FF]{2,}/.test(x)&&!/(?:r[eé]publique|alg[eé]rienne|carte|identit[eé]|naissance|national|nom|pr[eé]nom|الجمهورية|الجزائرية|بطاقة|التعريف|تاريخ|الميلاد)/i.test(x));
+    if(likely.length)full=likely.slice(0,2).join(' ').replace(/\s+/g,' ').trim();
    }
    if(full)$('nw-name').value=full;
-   const dateMatch=normalizeDigits(raw).match(/(?:0?[1-9]|[12]d|3[01])[/.-](?:0?[1-9]|1[0-2])[/.-](?:19|20)d{2}|(?:19|20)d{2}[/.-](?:0?[1-9]|1[0-2])[/.-](?:0?[1-9]|[12]d|3[01])/);
+   const dateMatch=normalizeDigits(raw).match(/\b(?:0?[1-9]|[12]\d|3[01])[\/.-](?:0?[1-9]|1[0-2])[\/.-](?:19|20)\d{2}\b|\b(?:19|20)\d{2}[\/.-](?:0?[1-9]|1[0-2])[\/.-](?:0?[1-9]|[12]\d|3[01])\b/);
    if(dateMatch)$('nw-birth').value=dateMatch[0];
-   const numberCandidates=normalizeDigits(raw).match(/d{12,18}/g)||[];
+   const numberCandidates=normalizeDigits(raw).match(/\b\d{12,18}\b/g)||[];
    if(numberCandidates.length)$('nw-id-number').value=numberCandidates.sort((a,b)=>b.length-a.length)[0];
    $('nw-ocr-review').textContent='النص الذي قرأه الماسح للمراجعة:\n'+raw;
    $('nw-ocr-review').style.display='block';
@@ -84,12 +82,34 @@ if js_anchor not in s:
     raise SystemExit("New worker name input handler anchor missing.")
 s = s.replace(js_anchor, scanner_js + "\n" + js_anchor, 1)
 
-# Clear scanner-specific values when opening a fresh worker form.
 old_open = "function open(){panel.classList.add('open');candidate=null;$('nw-name').value='';$('nw-bed-preview').style.display='none';"
 new_open = "function open(){panel.classList.add('open');candidate=null;$('nw-name').value='';$('nw-birth').value='';$('nw-id-number').value='';$('nw-ocr-review').style.display='none';$('nw-ocr-status').textContent='وجّه الكاميرا نحو البطاقة واجعل النص واضحاً.';$('nw-bed-preview').style.display='none';"
 if old_open not in s:
     raise SystemExit("New worker open handler anchor missing.")
 s = s.replace(old_open, new_open, 1)
 
+# Persist the extracted identity fields with the confirmed worker assignment.
+old_commit = "target.people=next;\n   await save();"
+new_commit = """target.people=next;
+   if(!Array.isArray(db.workers))db.workers=[];
+   const workerRecord={id:'worker-'+Date.now(),name,birthDate:$('nw-birth').value.trim(),nationalId:$('nw-id-number').value.trim(),residenceId:selected.residence,residenceName:selected.residence==='res1'?'الإقامة الأولى':'الإقامة الثانية',roomId:target.id,roomNumber:String(target.number),bedIndex:bedIndex+1,createdAt:new Date().toISOString()};
+   db.workers.push(workerRecord);
+   await save();"""
+if old_commit not in s:
+    raise SystemExit("Worker commit save anchor missing.")
+s = s.replace(old_commit, new_commit, 1)
+
+old_catch = "if(original)target.people=original;else delete target.people;"
+new_catch = "if(original)target.people=original;else delete target.people; if(previousWorkers)db.workers=previousWorkers;else delete db.workers;"
+if old_catch not in s:
+    raise SystemExit("Worker rollback anchor missing.")
+# Preserve a copy before attempting the save.
+before_busy = "  busy=true;\n  const original=Array.isArray(target.people)?target.people.slice():null;"
+after_busy = "  busy=true;\n  const original=Array.isArray(target.people)?target.people.slice():null;\n  const previousWorkers=Array.isArray(db.workers)?db.workers.slice():null;"
+if before_busy not in s:
+    raise SystemExit("Worker transaction anchor missing.")
+s = s.replace(before_busy, after_busy, 1)
+s = s.replace(old_catch, new_catch, 1)
+
 p.write_text(s, encoding="utf-8")
-print("PASS: local on-device ID-card OCR camera flow added with editable extracted fields and review.")
+print("PASS: camera OCR, editable extracted fields, and confirmed persistent worker identity records installed.")
