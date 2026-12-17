@@ -569,7 +569,7 @@ jobs:
           p.write_text(s, encoding="utf-8")
           g = Path("app/build.gradle")
           lines = g.read_text(encoding="utf-8").splitlines()
-          lines = ["    versionCode 3002" if line.strip().startswith("versionCode ") else "    versionName '3.2'" if line.strip().startswith("versionName ") else line for line in lines]
+          lines = ["    versionCode 3000" if line.strip().startswith("versionCode ") else "    versionName '3.0'" if line.strip().startswith("versionName ") else line for line in lines]
           g.write_text("\n".join(lines) + "\n", encoding="utf-8")
           print("Home cards now show only their icon and title.")
           PY
