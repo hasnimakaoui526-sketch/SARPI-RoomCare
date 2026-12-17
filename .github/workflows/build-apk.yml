@@ -896,17 +896,12 @@ jobs:
         run: cp app/build/outputs/apk/debug/app-debug.apk SARPI-RoomCare.apk
 
       - name: Publish permanent worker download page asset
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: sarpi-roomcare-latest
-          name: SARPI RoomCare — Latest
-          body: |
-            الإصدار الرسمي للعاملين في SARPI RoomCare.
-            حمّل ملف APK وثبّته فوق النسخة الحالية دون حذف التطبيق أو مسح بياناته.
-          target_commitish: ${{ github.sha }}
-          files: SARPI-RoomCare.apk
-          overwrite_files: true
-          make_latest: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload sarpi-roomcare-latest SARPI-RoomCare.apk --clobber --repo "$GITHUB_REPOSITORY"
+          echo "Uploaded the verified APK to the existing permanent release asset."
 
   desktop:
     name: Build Windows desktop app
