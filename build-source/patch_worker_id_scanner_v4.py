@@ -77,8 +77,8 @@ js = r"""
   const letters=(String(raw).match(/[A-Za-z\u0600-\u06FF]/g)||[]).length;
   return (d.name?30:0)+(d.birthDate?25:0)+(d.nationalId?35:0)+Math.min(letters,30)*.25+Math.max(0,Math.min(100,Number(confidence)||0))*.1;
  }
- function fillCardFields(raw,confidence){
-  const d=parseCardText(raw);
+ function fillCardFields(raw,confidence,verified=null){
+  const d=verified||parseCardText(raw);
   if(d.name)$('nw-name').value=d.name;
   if(d.birthDate)$('nw-birth').value=d.birthDate;
   if(d.nationalId)$('nw-id-number').value=d.nationalId;
@@ -173,9 +173,8 @@ js = r"""
     const found=[agreed.name?'الاسم':null,agreed.birthDate?'الميلاد':null,agreed.nationalId?'الرقم الوطني':null].filter(Boolean);
     $('nw-ocr-status').textContent='مقارنة القراءة '+attempt+'/16 · '+(found.length?'تطابق متكرر: '+found.join('، '):'جارٍ تحسين وضوح النص…')+' · ثبّت البطاقة داخل الإطار.';
     if(agreed.name||agreed.birthDate||agreed.nationalId){
-     const merged={...parseCardText(bestRaw),...Object.fromEntries(Object.entries(agreed).filter(([,v])=>v))};
      const chosen=results.slice().sort((a,b)=>b.score-a.score)[0];
-     fillCardFields(chosen?.raw||bestRaw,confidence);
+     fillCardFields(chosen?.raw||bestRaw,confidence,agreed);
      if(merged.name)$('nw-name').value=merged.name;
      if(merged.birthDate)$('nw-birth').value=merged.birthDate;
      if(merged.nationalId)$('nw-id-number').value=merged.nationalId;
@@ -186,10 +185,7 @@ js = r"""
    if(scanLoopActive){
     const agreed=consensus(results);
     if(bestRaw){
-     fillCardFields(bestRaw);
-     if(agreed.name)$('nw-name').value=agreed.name;
-     if(agreed.birthDate)$('nw-birth').value=agreed.birthDate;
-     if(agreed.nationalId)$('nw-id-number').value=agreed.nationalId;
+     fillCardFields(bestRaw,null,agreed);
      $('nw-ocr-status').textContent='انتهت المقارنة. عُبئت الحقول التي تكررت قراءتها فقط؛ راجعها مع البطاقة وصحّح أي خطأ قبل الحفظ.';
     }else $('nw-ocr-status').textContent='لم يتمكن النظام من قراءة نص واضح. حسّن الإضاءة وثبّت البطاقة ثم أعد المحاولة، أو أدخل البيانات يدوياً.';
    }
