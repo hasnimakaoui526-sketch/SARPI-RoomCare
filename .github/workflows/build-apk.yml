@@ -607,7 +607,7 @@ jobs:
                   self.parts = []
                   self.current = []
               def handle_starttag(self, tag, attrs):
-                  if tag == "script":
+                  if tag == "script" and not dict(attrs).get("src"):
                       self.inside = True
                       self.current = []
               def handle_endtag(self, tag):
