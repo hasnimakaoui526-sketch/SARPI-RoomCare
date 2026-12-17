@@ -88,6 +88,11 @@ jobs:
           exec(compile(patcher, "sarpi-cleaning-patcher.py", "exec"), {})
           PY
 
+      - name: Improve worker identity OCR extraction (V4)
+        shell: bash
+        run: |
+          python3 build-source/patch_worker_id_scanner_v4.py
+
       - name: Separate room details from inspection and supplies
         shell: bash
         run: |
