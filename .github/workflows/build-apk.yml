@@ -713,12 +713,12 @@ jobs:
           p.write_text(s, encoding="utf-8")
           print("PASS: Manifest camera permission and WebView runtime camera bridge installed and verified.")
           PY
-      - name: Improve worker identity OCR extraction (V4)
+      - name: Upgrade worker identity OCR to V5 consensus engine
         shell: bash
         run: |
           python3 build-source/patch_worker_id_scanner_v4.py
 
-      - name: Set release version 3.2
+      - name: Set release version 3.4
         shell: bash
         run: |
           python3 - <<'PY'
@@ -728,10 +728,10 @@ jobs:
           s=p.read_text(encoding="utf-8")
           if "versionCode 3000" not in s: raise SystemExit("Expected base versionCode 3000 was not found.")
           if "versionName '3.0'" not in s: raise SystemExit("Expected base versionName 3.0 was not found.")
-          s=s.replace("versionCode 3000","versionCode 3003",1)
-          s=s.replace("versionName '3.0'","versionName '3.3'",1)
+          s=s.replace("versionCode 3000","versionCode 3004",1)
+          s=s.replace("versionName '3.0'","versionName '3.4'",1)
           p.write_text(s,encoding="utf-8")
-          print("Worker ID scanner release: versionCode 3002, versionName 3.2")
+          print("Worker ID scanner V5 release: versionCode 3004, versionName 3.4")
           PY
 
       - name: Validate all embedded JavaScript syntax
