@@ -573,6 +573,25 @@ jobs:
           g.write_text("\n".join(lines) + "\n", encoding="utf-8")
           print("Home cards now show only their icon and title.")
           PY
+      
+      - name: Add worker identity card scanner
+        shell: bash
+        run: python3 build-source/patch_worker_id_scanner.py
+
+      - name: Set release version 3.1
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path("app/build.gradle")
+          s=p.read_text(encoding="utf-8")
+          if not re.search(r"versionCode\\s+3000",s): raise SystemExit("Expected base versionCode 3000 was not found.")
+          s=re.sub(r"versionCode\\s+3000","versionCode 3001",s,count=1)
+          s=re.sub(r"versionName\\s+['\\\"]3\\.0['\\\"]","versionName '3.1'",s,count=1)
+          p.write_text(s,encoding="utf-8")
+          print("Worker ID scanner release: versionCode 3001, versionName 3.1")
+          PY
 
       - name: Validate all embedded JavaScript syntax
         shell: bash
