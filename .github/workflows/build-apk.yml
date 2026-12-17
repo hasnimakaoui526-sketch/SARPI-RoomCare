@@ -582,59 +582,135 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          manifest=Path("app/src/main/AndroidManifest.xml")
-          m=manifest.read_text(encoding="utf-8")
-          permission='<uses-permission android:name="android.permission.CAMERA" />'
+          import re
+          
+          manifest = Path("app/src/main/AndroidManifest.xml")
+          m = manifest.read_text(encoding="utf-8")
+          permission = '<uses-permission android:name="android.permission.CAMERA" />'
           if permission not in m:
-              m=m.replace("<application",permission+"\n    <application",1)
-          manifest.write_text(m,encoding="utf-8")
-          p=Path("app/src/main/java/com/sarpi/roomcare/MainActivity.kt")
-          s=p.read_text(encoding="utf-8")
-          s=s.replace("import android.app.Activity","import android.Manifest\nimport android.app.Activity",1)
-          s=s.replace("import android.content.Intent","import android.content.Intent\nimport android.content.pm.PackageManager",1)
-          s=s.replace("import android.webkit.WebViewClient","import android.webkit.WebViewClient\nimport android.webkit.PermissionRequest",1)
-          s=s.replace("private val fileRequestCode = 7412","private val fileRequestCode = 7412\n              private val cameraRequestCode = 7420\n              private var pendingCameraRequest: PermissionRequest? = null",1)
-          old="""                  webView.webChromeClient = object : WebChromeClient() {
-                      override fun onShowFileChooser("""
-          new="""                  webView.settings.mediaPlaybackRequiresUserGesture = false
-                  webView.webChromeClient = object : WebChromeClient() {
-                      override fun onPermissionRequest(request: PermissionRequest) {
-                          runOnUiThread {
-                              if (request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) {
-                                  if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-                                      request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
-                                  } else {
-                                      pendingCameraRequest = request
-                                      requestPermissions(arrayOf(Manifest.permission.CAMERA), cameraRequestCode)
-                                  }
-                              } else request.deny()
-                          }
-                      }
-                      override fun onShowFileChooser("""
-          if old not in s: raise SystemExit("WebChromeClient insertion anchor missing")
-          s=s.replace(old,new,1)
-          anchor="""              @Deprecated("Deprecated in Android API")
-              override fun onActivityResult"""
-          handler="""              override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-                  super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-                  if (requestCode == cameraRequestCode) {
-                      val request = pendingCameraRequest
-                      pendingCameraRequest = null
-                      if (request != null) {
-                          if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                              request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
-                          } else request.deny()
-                      }
-                  }
-              }
-
+              if "<application" not in m:
+                  raise SystemExit("AndroidManifest application element was not found.")
+              m = m.replace("<application", permission + "\n    <application", 1)
+          manifest.write_text(m, encoding="utf-8")
+          
+          p = Path("app/src/main/java/com/sarpi/roomcare/MainActivity.kt")
+          s = p.read_text(encoding="utf-8")
+          
+          # Add only missing imports, immediately after the package declaration.
+          package = re.search(r"(?m)^package\s+[\w.]+\s*$", s)
+          if not package:
+              raise SystemExit("MainActivity package declaration was not found.")
+          imports = [
+              "import android.Manifest",
+              "import android.content.pm.PackageManager",
+              "import android.webkit.PermissionRequest",
+          ]
+          for statement in imports:
+              if statement not in s:
+                  s = s[:package.end()] + "\n" + statement + s[package.end():]
+                  package = re.search(r"(?m)^package\s+[\w.]+\s*$", s)
+          
+          # Put the permission request state inside the real Activity class.
+          class_match = re.search(r"(?m)^([ \t]*)class\s+MainActivity\b[^\n]*\{", s)
+          if not class_match:
+              raise SystemExit("MainActivity class declaration was not found.")
+          class_indent = class_match.group(1)
+          member_indent = class_indent + "    "
+          fields = [
+              "private val cameraRequestCode = 7420",
+              "private var pendingCameraRequest: PermissionRequest? = null",
+          ]
+          missing_fields = [x for x in fields if x not in s]
+          if missing_fields:
+              block = "\n" + "\n".join(member_indent + x for x in missing_fields) + "\n"
+              s = s[:class_match.end()] + block + s[class_match.end():]
+          
+          # Inject into the actual WebChromeClient object without depending on whitespace
+          # or the following file-chooser method's exact formatting.
+          webchrome = re.search(
+              r"(?m)^([ \t]*)webView\.webChromeClient\s*=\s*object\s*:\s*WebChromeClient\(\)\s*\{",
+              s,
+          )
+          if not webchrome:
+              candidates = [line.strip() for line in s.splitlines() if "webChromeClient" in line or "WebChromeClient" in line]
+              raise SystemExit("No WebChromeClient object assignment found. Candidates: " + repr(candidates[:12]))
+          
+          if "override fun onPermissionRequest(request: PermissionRequest)" not in s:
+              indent = webchrome.group(1) + "    "
+              child = indent + "    "
+              handler = "\n" + indent + """override fun onPermissionRequest(request: PermissionRequest) {
+          """ + child + """runOnUiThread {
+          """ + child + """    val secureOrigin = request.origin.scheme == "https" || request.origin.scheme == "file"
+          """ + child + """    if (!secureOrigin || !request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) {
+          """ + child + """        request.deny()
+          """ + child + """        return@runOnUiThread
+          """ + child + """    }
+          """ + child + """    if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+          """ + child + """        request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+          """ + child + """    } else {
+          """ + child + """        pendingCameraRequest = request
+          """ + child + """        requestPermissions(arrayOf(Manifest.permission.CAMERA), cameraRequestCode)
+          """ + child + """    }
+          """ + child + """}
+          """ + indent + """}
           """
-          if anchor not in s: raise SystemExit("permission callback insertion anchor missing")
-          s=s.replace(anchor,handler+anchor,1)
-          p.write_text(s,encoding="utf-8")
-          print("Live camera permission bridge installed.")
+              s = s[:webchrome.end()] + handler + s[webchrome.end():]
+          
+          # Add the runtime permission result handler immediately before the Activity's
+          # final closing brace. This avoids fragile anchors tied to unrelated callbacks.
+          if "override fun onRequestPermissionsResult(" not in s:
+              trimmed = s.rstrip()
+              if not trimmed.endswith("}"):
+                  raise SystemExit("MainActivity final class brace was not found.")
+              close = trimmed.rfind("\n}")
+              if close < 0:
+                  raise SystemExit("Could not safely locate the MainActivity closing brace.")
+              i = class_indent + "    "
+              j = i + "    "
+              callback = "\n" + i + """override fun onRequestPermissionsResult(
+          """ + j + """requestCode: Int,
+          """ + j + """permissions: Array<out String>,
+          """ + j + """grantResults: IntArray
+          """ + i + """) {
+          """ + j + """super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+          """ + j + """if (requestCode == cameraRequestCode) {
+          """ + j + """    val request = pendingCameraRequest
+          """ + j + """    pendingCameraRequest = null
+          """ + j + """    if (request != null) {
+          """ + j + """        if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+          """ + j + """            request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+          """ + j + """        } else {
+          """ + j + """            request.deny()
+          """ + j + """        }
+          """ + j + """    }
+          """ + j + """}
+          """ + i + """}
+          """
+              s = trimmed[:close] + callback + trimmed[close:] + ("\n" if p.read_text(encoding="utf-8").endswith("\n") else "")
+          
+          # Fail closed if the generated source does not contain exactly the required
+          # bridge pieces after modification.
+          required = [
+              "import android.Manifest",
+              "import android.content.pm.PackageManager",
+              "import android.webkit.PermissionRequest",
+              "private val cameraRequestCode = 7420",
+              "private var pendingCameraRequest: PermissionRequest? = null",
+              "override fun onPermissionRequest(request: PermissionRequest)",
+              "override fun onRequestPermissionsResult(",
+              "PermissionRequest.RESOURCE_VIDEO_CAPTURE",
+          ]
+          missing = [x for x in required if x not in s]
+          if missing:
+              raise SystemExit("Camera bridge validation failed: " + repr(missing))
+          if s.count("override fun onPermissionRequest(request: PermissionRequest)") != 1:
+              raise SystemExit("Duplicate WebChromeClient camera permission handler detected.")
+          if s.count("override fun onRequestPermissionsResult(") != 1:
+              raise SystemExit("Duplicate Android runtime permission callback detected.")
+          
+          p.write_text(s, encoding="utf-8")
+          print("PASS: Manifest camera permission and WebView runtime camera bridge installed and verified.")
           PY
-
       - name: Set release version 3.1
         shell: bash
         run: |
