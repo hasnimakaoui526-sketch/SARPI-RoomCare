@@ -15,7 +15,7 @@ jobs:
   build:
     concurrency:
       group: sarpi-roomcare-signing-identity
-      cancel-in-progress: false
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
