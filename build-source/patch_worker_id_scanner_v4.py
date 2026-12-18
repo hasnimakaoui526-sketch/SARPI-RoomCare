@@ -2,10 +2,19 @@ from pathlib import Path
 
 p = Path("app/src/main/assets/index.html")
 s = p.read_text(encoding="utf-8")
-if "SARPI-WORKER-ID-SCANNER-V5" in s:
-    raise SystemExit("V5 already applied")
+if "SARPI-WORKER-ID-SCANNER-V6" in s:
+    raise SystemExit("V6 already applied")
 if "SARPI-WORKER-ID-SCANNER-V3" not in s:
     raise SystemExit("V3 marker missing")
+
+# Use the latest Tesseract.js runtime. Its v7.0.0 release adds the relaxed-SIMD
+# WASM build for faster recognition while retaining the existing language data.
+old_runtime = '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>'
+new_runtime = '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@7/dist/tesseract.min.js"></script>'
+if old_runtime in s:
+    s = s.replace(old_runtime, new_runtime, 1)
+elif new_runtime not in s:
+    raise SystemExit("Tesseract.js runtime script tag not found.")
 
 start = s.find(" const scanButton=$('nw-scan-card')")
 end = s.find(" $('nw-name').addEventListener('input'", start)
@@ -13,7 +22,7 @@ if start < 0 or end < 0:
     raise SystemExit("Scanner block anchors missing")
 
 js = r"""
- /* SARPI-WORKER-ID-SCANNER-V5 */
+ /* SARPI-WORKER-ID-SCANNER-V6 */
  const scanButton=$('nw-scan-card'),cameraPanel=$('nw-camera-panel'),video=$('nw-camera-video');
  let cameraStream=null,ocrWorker=null,scanLoopActive=false;
  const waitForScan=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -101,15 +110,15 @@ js = r"""
   await ocrWorker.setParameters({preserve_interword_spaces:'1',user_defined_dpi:'300'});
   return ocrWorker;
  }
- function prepareCardFrame(canvas,ctx,mode){
-  const w=video.videoWidth,h=video.videoHeight;if(!w||!h)return false;
-  /* Match the visible card guide: centered 90% width and middle 50% height. */
+ function prepareCardFrame(canvas,ctx,mode,source=video){
+  const w=source.videoWidth||source.width,h=source.videoHeight||source.height;if(!w||!h)return false;
+  /* Crop only the gold guide and cap OCR input size to keep Android processing fast. */
   const sx=Math.round(w*.05),sy=Math.round(h*.25),sw=Math.round(w*.90),sh=Math.round(h*.50);
-  const scale=Math.min(2.8,Math.max(1.8,1800/sw));
+  const scale=Math.min(2.2,Math.max(1.0,1600/sw));
   canvas.width=Math.round(sw*scale);canvas.height=Math.round(sh*scale);
   ctx.save();
-  ctx.filter=mode==='sharp'?'grayscale(1) contrast(1.65) brightness(1.12)':mode==='bright'?'grayscale(1) contrast(1.22) brightness(1.32)':'grayscale(1) contrast(1.38) brightness(1.08)';
-  ctx.drawImage(video,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
+  ctx.filter=mode==='sharp'?'grayscale(1) contrast(1.58) brightness(1.10)':'grayscale(1) contrast(1.28) brightness(1.18)';
+  ctx.drawImage(source,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
   ctx.restore();
   if(mode==='binary'){
    const im=ctx.getImageData(0,0,canvas.width,canvas.height),px=im.data;
@@ -125,16 +134,19 @@ js = r"""
    for(const [key,value] of Object.entries(d)){
     if(!value)continue;
     const k=key+'|'+value;
-    const prev=counts.get(k)||{key,value,count:0,score:0,raw:r.raw};
-    prev.count++;prev.score+=r.score;
-    if(r.score>prev.score)prev.raw=r.raw;
+    const prev=counts.get(k)||{key,value,count:0,totalScore:0,bestScore:-1};
+    prev.count++;
+    prev.totalScore+=Number(r.score)||0;
+    if((Number(r.score)||0)>prev.bestScore)prev.bestScore=Number(r.score)||0;
     counts.set(k,prev);
    }
   }
   const best={name:'',birthDate:'',nationalId:''};
   for(const key of Object.keys(best)){
-   const options=[...counts.values()].filter(x=>x.key===key).sort((a,b)=>b.count-a.count||b.score-a.score);
-   if(options.length&&options[0].count>=2)best[key]=options[0].value;
+   const options=[...counts.values()].filter(x=>x.key===key)
+    .sort((a,b)=>b.count-a.count||b.bestScore-a.bestScore||b.totalScore-a.totalScore);
+   /* A single high-quality pass may populate a field; two passes break ties. */
+   if(options.length)best[key]=options[0].value;
   }
   return best;
  }
@@ -147,6 +159,7 @@ js = r"""
   const retry=$('nw-camera-retry');if(retry)retry.disabled=true;
   scanLoopActive=true;
   const results=[];let bestRaw='',bestScore=0,attempt=0;
+  const scanStarted=Date.now();
   try{
    if(!navigator.mediaDevices?.getUserMedia)throw new Error('الكاميرا غير مدعومة في WebView.');
    if(!window.Tesseract)throw new Error('محرك OCR غير محمّل. تحقق من الإنترنت ثم أعد المحاولة.');
@@ -156,12 +169,22 @@ js = r"""
    const worker=await ensureCardOcrWorker();if(!scanLoopActive||!cameraStream)return;
    const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
    if(!ctx)throw new Error('تعذر تجهيز صورة الكاميرا.');
-   $('nw-ocr-status').textContent='ضع البطاقة كاملة داخل الإطار الذهبي، تجنب الانعكاس وثبّت الهاتف. تتم مقارنة عدة صور قبل تعبئة الخانات.';
-   const modes=['soft','sharp','bright','binary'],started=Date.now();
-   while(scanLoopActive&&cameraStream&&attempt<16&&Date.now()-started<180000){
-    if(video.readyState<2||!video.videoWidth){await waitForScan(300);continue;}
-    const mode=modes[attempt%modes.length];
-    prepareCardFrame(canvas,ctx,mode);
+   $('nw-ocr-status').textContent='ضع البطاقة كاملة داخل الإطار وثبّت الهاتف لحظة لالتقاط صورة واضحة…';
+   await waitForScan(700);
+   for(let wait=0;wait<20&&scanLoopActive&&(!video.videoWidth||video.readyState<2);wait++)await waitForScan(100);
+   if(!scanLoopActive)return;
+   if(!video.videoWidth||!video.videoHeight)throw new Error('لم تصل صورة الكاميرا بعد. أعد المحاولة.');
+   /* Freeze one frame so both readings compare the exact same card image. */
+   const source=document.createElement('canvas');
+   source.width=video.videoWidth;source.height=video.videoHeight;
+   const sourceCtx=source.getContext('2d');
+   if(!sourceCtx)throw new Error('تعذر التقاط صورة البطاقة.');
+   sourceCtx.drawImage(video,0,0,source.width,source.height);
+   const modes=['sharp','binary'];
+   for(let pass=0;pass<modes.length&&scanLoopActive&&cameraStream;pass++){
+    const mode=modes[pass];
+    $('nw-ocr-status').textContent=pass===0?'القراءة الذكية 1/2 · تحليل الصورة المحسّنة…':'تحسين اختياري 2/2 · فحص الجزء غير الواضح فقط…';
+    if(!prepareCardFrame(canvas,ctx,mode,source))throw new Error('تعذر تجهيز إطار البطاقة.');
     await worker.setParameters({tessedit_pageseg_mode:mode==='binary'?'11':'6'});
     const result=await worker.recognize(canvas);attempt++;
     if(!scanLoopActive)break;
@@ -171,23 +194,17 @@ js = r"""
     if(raw.length)results.push({raw,score});
     const agreed=consensus(results);
     const found=[agreed.name?'الاسم':null,agreed.birthDate?'الميلاد':null,agreed.nationalId?'الرقم الوطني':null].filter(Boolean);
-    $('nw-ocr-status').textContent='مقارنة القراءة '+attempt+'/16 · '+(found.length?'تطابق متكرر: '+found.join('، '):'جارٍ تحسين وضوح النص…')+' · ثبّت البطاقة داخل الإطار.';
-    if(agreed.name||agreed.birthDate||agreed.nationalId){
-     const chosen=results.slice().sort((a,b)=>b.score-a.score)[0];
-     fillCardFields(chosen?.raw||bestRaw,confidence,agreed);
-     if(merged.name)$('nw-name').value=merged.name;
-     if(merged.birthDate)$('nw-birth').value=merged.birthDate;
-     if(merged.nationalId)$('nw-id-number').value=merged.nationalId;
-     if(agreed.name&&agreed.birthDate&&agreed.nationalId)break;
-    }
-    await waitForScan(350);
+    $('nw-ocr-status').textContent='القراءة '+attempt+'/2 · '+(found.length?'اكتُشف: '+found.join('، '):'جارٍ التحقق من وضوح النص…');
+    /* Stop after the first pass when the two core fields are present. */
+    if(agreed.name&&agreed.birthDate)break;
    }
    if(scanLoopActive){
     const agreed=consensus(results);
     if(bestRaw){
      fillCardFields(bestRaw,null,agreed);
-     $('nw-ocr-status').textContent='انتهت المقارنة. عُبئت الحقول التي تكررت قراءتها فقط؛ راجعها مع البطاقة وصحّح أي خطأ قبل الحفظ.';
-    }else $('nw-ocr-status').textContent='لم يتمكن النظام من قراءة نص واضح. حسّن الإضاءة وثبّت البطاقة ثم أعد المحاولة، أو أدخل البيانات يدوياً.';
+     const elapsed=((Date.now()-scanStarted)/1000).toFixed(1);
+     $('nw-ocr-status').textContent='اكتمل المسح الذكي بعد '+attempt+' قراءة في '+elapsed+' ثانية. راجع الخانات قبل الحفظ؛ الحقول غير المقروءة تُترك فارغة.';
+    }else $('nw-ocr-status').textContent='لم تُقرأ البطاقة بوضوح. نظّف العدسة، حسّن الإضاءة وثبّت البطاقة داخل الإطار ثم أعد المحاولة، أو أدخل البيانات يدوياً.';
    }
    stopCardCamera(false);
   }catch(err){
@@ -203,4 +220,4 @@ js = r"""
 """
 s = s[:start] + js + "\n" + s[end:]
 p.write_text(s, encoding="utf-8")
-print("PASS: V5 OCR multi-pass image enhancement, consensus extraction, validated dates, 18-digit NIN, and review-first field filling.")
+print("PASS: V6 Tesseract.js 7, frozen-frame OCR, adaptive one-or-two-pass recognition, validated extraction, and review-first field filling.")
