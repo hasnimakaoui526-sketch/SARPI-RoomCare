@@ -153,3 +153,5 @@ s = s.replace(marker_anchor, marker_anchor + "\n/* " + MARKER + " */", 1)
 
 p.write_text(s, encoding="utf-8")
 print("PASS: worker creation can select a portrait from Android gallery; existing profiles can replace photos from gallery; selected images are cropped to 320x400, JPEG-compressed and stored using the same worker record/photo sync path as card extraction.")
+
+# Rebuild trigger: include the V11 phone gallery picker in the updated release workflow.
