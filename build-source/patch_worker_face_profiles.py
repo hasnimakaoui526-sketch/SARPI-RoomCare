@@ -247,3 +247,5 @@ s = s[:body_pos] + feature + "\n" + s[body_pos:]
 
 p.write_text(s, encoding="utf-8")
 print("PASS: V9 scans the complete professional card with the rear camera, extracts OCR and the printed portrait from the frozen image, and saves it to the worker profile.")
+
+# Rebuild trigger: use workflow release metadata 3.8 after V9 card-photo correction.
