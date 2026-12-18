@@ -490,6 +490,62 @@ s=s.replace(record_old,record_new,1)
 s=s.replace("$('nw-name').value='';$('nw-birth').value='';$('nw-id-number').value='';$('nw-card-number').value='';",
             "$('nw-name').value='';$('nw-birth').value='';$('nw-id-number').value='';$('nw-card-number').value='';$('nw-first-name').value='';$('nw-surname').value='';",1)
 
+# 15. Correct camera guide geometry so the capture crop matches the visible
+# landscape card rectangle on both portrait and landscape camera sensors.
+camera_crop_pattern = r" function cardGuideCrop\(source=video\)\{.*?\n \}\n function prepareCardFrame"
+camera_crop_replacement = r''' function cardGuideCrop(source=video){
+  const w=source.videoWidth||source.width,h=source.videoHeight||source.height;
+  if(!w||!h)return null;
+  const aspect=w/h,frame=video.parentElement;
+  if(frame){
+   const maxHeight=Math.min(360,Math.max(170,Math.round(window.innerHeight*.42)));
+   const maxWidth=Math.max(220,window.innerWidth-28);
+   const frameWidth=Math.min(Math.round(maxHeight*aspect),maxWidth);
+   const frameHeight=Math.round(frameWidth/aspect);
+   frame.style.width=frameWidth+'px';frame.style.height=frameHeight+'px';
+   frame.style.aspectRatio=w+' / '+h;frame.style.maxWidth='calc(100vw - 28px)';
+   frame.style.maxHeight='52dvh';frame.style.marginInline='auto';
+   video.style.width='100%';video.style.height='100%';video.style.objectFit='cover';video.style.transform='none';
+   const guide=frame.children[1];
+   if(guide){
+    const gw=Math.min(90,90*1.586/aspect),gh=Math.min(90,90*aspect/1.586);
+    guide.style.width=gw+'%';guide.style.height=gh+'%';
+    guide.style.left=((100-gw)/2)+'%';guide.style.top=((100-gh)/2)+'%';
+   }
+  }
+  const gw=Math.min(.90,.90*1.586/aspect),gh=Math.min(.90,.90*aspect/1.586);
+  return {sx:Math.round(w*(1-gw)/2),sy:Math.round(h*(1-gh)/2),
+   sw:Math.round(w*gw),sh:Math.round(h*gh)};
+ }
+ function prepareCardFrame'''
+s2,count=re.subn(camera_crop_pattern,lambda _m:camera_crop_replacement,s,count=1,flags=re.S)
+if count!=1:
+    raise SystemExit("Could not set camera guide to exact card aspect ratio")
+s=s2
+
+# Short camera status text; no instructional paragraphs in the main form.
+s=s.replace("_ps.textContent='عند اختيار صورة البطاقة، ستُقرأ البيانات وتُستخرج الصورة الشخصية ويُحفظ ملف العامل تلقائياً.';",
+            "_ps.textContent='';",1)
+s=s.replace("$('nw-name').focus()}","$('nw-first-name').focus()}",1)
+s=s.replace("'جارٍ تجهيز محرك القراءة قبل تشغيل الكاميرا…'","'جارٍ تجهيز الماسح…'",1)
+s=s.replace("'تم تجهيز الماسح. تُفتح الكاميرا الآن وتلتقط البطاقة تلقائياً عند وضوحها وثباتها…'","'وجّه البطاقة داخل الإطار…'",1)
+s=s.replace("'ضع البطاقة المهنية كاملة داخل الإطار الذهبي، بحيث تظهر الصورة الشخصية والبيانات كلها. سيُلتقط التصوير تلقائياً عند وضوح البطاقة.'","'ضع البطاقة كاملة داخل الإطار.'",1)
+s=s.replace("'تم رصد البطاقة. ثبّت الهاتف لحظة واحدة وسيتم التصوير تلقائياً…'","'تم رصد البطاقة…'",1)
+s=s.replace("'ضع البطاقة داخل الإطار الذهبي، وتجنب الانعكاس حتى تظهر الصورة والكتابة بوضوح…'","'ثبّت البطاقة داخل الإطار.'",1)
+s=s.replace("Date.now()-detectionStarted>6500","Date.now()-detectionStarted>3200",1)
+
+# Keep the old exported gallery method as an alias to the unified OCR path.
+if "window.sarpiRecognizeUploadedWorkerCard=async source=>window.sarpiAnalyzeWorkerCard(source,'gallery');" not in s:
+    camera_anchor=" async function startAutomaticCardScan(){"
+    if camera_anchor not in s:
+        raise SystemExit("Unified OCR alias insertion point missing")
+    s=s.replace(camera_anchor,
+     " window.sarpiRecognizeUploadedWorkerCard=async source=>window.sarpiAnalyzeWorkerCard(source,'gallery');\n"+camera_anchor,1)
+
+# Avoid leaving a camera or crop overlay open when the form is closed.
+s=s.replace("function close(){panel.classList.remove('open')}",
+ "function close(){stopCardCamera(true);const crop=document.getElementById('nw-card-cropper');if(crop)crop.classList.remove('open');panel.classList.remove('open')}",1)
+
 # V15 marker and fail-closed structural checks.
 marker_anchor = "/* SARPI-WORKER-CARD-OCR-CROP-AND-MOBILE-V14 */"
 if marker_anchor not in s:
@@ -514,3 +570,5 @@ print("PASS: V15 new-worker screen now has only camera scan and gallery upload, 
 # V15.1: correct JavaScript regular-expression escaping, raise portrait sensitivity, and close all overlays with the form.
 
 # V15.2: regex literals in the NIN and professional-number parser use single regex escapes.
+
+# V15.3 camera guide geometry and minimal labels.
