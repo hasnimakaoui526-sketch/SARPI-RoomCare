@@ -727,7 +727,12 @@ jobs:
           python3 build-source/patch_worker_name_ocr_recovery_v16.py
           python3 build-source/patch_worker_native_mlkit_ocr_v17.py
 
-      - name: Set release version 4.7
+      - name: Integrate PaddleOCR PP-OCRv6 small on-device scanner V18
+        shell: bash
+        run: |
+          python3 build-source/patch_worker_paddle_ocr_v18.py
+
+      - name: Set release version 4.8
         shell: bash
         run: |
           python3 - <<'PY'
@@ -737,10 +742,10 @@ jobs:
           s=p.read_text(encoding="utf-8")
           if "versionCode 3000" not in s: raise SystemExit("Expected base versionCode 3000 was not found.")
           if "versionName '3.0'" not in s: raise SystemExit("Expected base versionName 3.0 was not found.")
-          s=s.replace("versionCode 3000","versionCode 4007",1)
-          s=s.replace("versionName '3.0'","versionName '4.7'",1)
+          s=s.replace("versionCode 3000","versionCode 4008",1)
+          s=s.replace("versionName '3.0'","versionName '4.8'",1)
           p.write_text(s,encoding="utf-8")
-          print("Native Google ML Kit 19.0.2 primary OCR, Tesseract fallback, and accurate name/surname field mapping V17 release: versionCode 4007, versionName 4.7")
+          print("PaddleOCR PP-OCRv6 small on-device OCR with ML Kit/Tesseract fallbacks V18 release: versionCode 4008, versionName 4.8")
           PY
 
       - name: Validate all embedded JavaScript syntax
