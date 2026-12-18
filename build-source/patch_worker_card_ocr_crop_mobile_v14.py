@@ -579,7 +579,7 @@ s=s.replace(anchor,anchor+"\n/* "+MARKER+" */",1)
 # Fail closed on the critical behavioral invariants.
 if "sarpiAutoRegisterNewWorker" in s:
     raise SystemExit("Automatic worker registration remains in generated source")
-if "nw-cropper" not in s or "nw-crop-read" not in s:
+if 'id="nw-card-cropper"' not in s or 'id="nw-crop-read"' not in s:
     raise SystemExit("Card crop editor was not inserted")
 if "cardNumber:$('nw-card-number').value.trim()" not in s:
     raise SystemExit("Professional card number is not persisted separately")
@@ -594,3 +594,5 @@ print("PASS: V14 mobile viewport fit, adjustable rotate/crop UI, enhanced card-o
 # V14.2: replace oversized portrait crop with face-anchored crop and bounded left-card fallback; finalize CSS after legacy rules.
 
 # Release trigger: apply V14 after the workflow has the V14 step enabled.
+
+# V14.3 validation fix: check the actual cropper section ID.
