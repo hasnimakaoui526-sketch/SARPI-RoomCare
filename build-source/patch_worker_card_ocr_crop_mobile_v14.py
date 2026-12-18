@@ -583,7 +583,7 @@ if 'id="nw-card-cropper"' not in s or 'id="nw-crop-read"' not in s:
     raise SystemExit("Card crop editor was not inserted")
 if "cardNumber:$('nw-card-number').value.trim()" not in s:
     raise SystemExit("Professional card number is not persisted separately")
-if "function nINGroups" not in s or "nationalCandidates" in s:
+if "function nINGroups" not in s or "const nationalCandidates=nINGroups" not in s:
     raise SystemExit("Card parser validation failed")
 
 p.write_text(s, encoding="utf-8")
@@ -598,3 +598,5 @@ print("PASS: V14 mobile viewport fit, adjustable rotate/crop UI, enhanced card-o
 # V14.3 validation fix: check the actual cropper section ID.
 
 # V14.3 retry trigger after correcting the cropper markup assertion.
+
+# V14.4 validation fix: require the labeled national-ID candidate parser instead of rejecting it.
