@@ -572,3 +572,5 @@ print("PASS: V15 new-worker screen now has only camera scan and gallery upload, 
 # V15.2: regex literals in the NIN and professional-number parser use single regex escapes.
 
 # V15.3 camera guide geometry and minimal labels.
+
+# V15.3 build trigger after unified card OCR and compact worker-screen integration.
