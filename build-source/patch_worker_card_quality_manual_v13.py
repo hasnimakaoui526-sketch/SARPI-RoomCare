@@ -235,3 +235,5 @@ print("PASS: V13 disables automatic worker creation; card upload now fills field
 # Concurrency trigger: latest-quality build supersedes stalled previous signed build.
 
 # Rebuild trigger: corrected extractor replacement boundary; preserve photo-save handler.
+
+# Rebuild trigger: apply V13.1 isolated portrait extractor and preserve the worker photo persistence handler.
