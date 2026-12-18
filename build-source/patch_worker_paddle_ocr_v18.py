@@ -247,10 +247,12 @@ if old_stage not in html:
 html = html.replace(old_stage, new_stage, 1)
 
 analyzer_at = html.find("window.sarpiAnalyzeWorkerCard=async function")
-focus_anchor = "  if(!merged.givenNames||!merged.surname){\\n   const nameZone=document.createElement('canvas');"
-focus_start = html.find(focus_anchor, analyzer_at)
+name_zone_at = html.find("const nameZone=document.createElement('canvas');", analyzer_at)
+focus_start = html.rfind("if(!merged.givenNames||!merged.surname){", analyzer_at, name_zone_at)
+if focus_start >= 0:
+    focus_start = html.rfind("  ", 0, focus_start) + 2
 score_start = html.find("  const scored=results.map", focus_start)
-if analyzer_at < 0 or focus_start < 0 or score_start < 0:
+if analyzer_at < 0 or name_zone_at < 0 or focus_start < analyzer_at or score_start < 0:
     raise SystemExit("Focused name-recovery block bounds were not found.")
 focus_block = """  if(!merged.givenNames||!merged.surname){
    const nameZone=document.createElement('canvas');
