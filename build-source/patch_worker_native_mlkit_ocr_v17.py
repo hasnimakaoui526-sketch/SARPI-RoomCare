@@ -270,7 +270,7 @@ if k.count('webView.addJavascriptInterface(NativeCardOcrBridge(this, webView), "
 if "class NativeCardOcrBridge" not in k or "ModuleInstallRequest.newBuilder().addApi(recognizer)" not in k:
     raise SystemExit("Native OCR class/module installation missing")
 
-p.write_text(s, encoding="utf-8")
+html.write_text(s, encoding="utf-8")
 print("PASS: V17 adds Google ML Kit Text Recognition 19.0.2 as native on-device primary OCR, installs its model before first use, returns text to the shared camera/gallery analyzer, keeps Tesseract fallback, and tightens Latin-name token extraction.")
 
 # V17.1 fix: resolve the native OCR Promise directly from its stored resolver and clear the timeout correctly.
@@ -280,3 +280,5 @@ print("PASS: V17 adds Google ML Kit Text Recognition 19.0.2 as native on-device 
 # V17.2: lazily initialize Tesseract only as fallback and patch analyzer by actual V16 boundaries.
 
 # V17.2 rebuild trigger after lazy fallback and analyzer-boundary correction.
+
+# V17.3: persist the generated HTML through the declared html Path instead of an undefined variable.
