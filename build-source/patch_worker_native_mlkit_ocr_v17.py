@@ -38,10 +38,11 @@ s = s.replace(old_given, new_given, 1)
 bridge_js = r'''
  const sarpiNativeOcrWaiters=new Map();
  window.sarpiNativeOcrDone=function(id,text,error){
-  const resolve=sarpiNativeOcrWaiters.get(String(id));
-  if(!resolve)return;
+  const pending=sarpiNativeOcrWaiters.get(String(id));
+  if(!pending)return;
   sarpiNativeOcrWaiters.delete(String(id));
-  resolve(error?'':String(text||'').trim());
+  clearTimeout(pending.timer);
+  pending.resolve(error?'':String(text||'').trim());
  };
  async function sarpiRunNativeCardOcr(cardCanvas){
   if(!window.NativeCardOCR||typeof window.NativeCardOCR.recognizeCard!=='function')return '';
@@ -56,14 +57,10 @@ bridge_js = r'''
   const dataUrl=image.toDataURL('image/jpeg',.90);
   return new Promise(resolve=>{
    const id='card-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
-   let settled=false;
-   const finish=value=>{if(settled)return;settled=true;sarpiNativeOcrWaiters.delete(id);resolve(value||'')};
-   sarpiNativeOcrWaiters.set(id,finish);
-   const timer=setTimeout(()=>finish(''),35000);
-   const done=sarpiNativeOcrDone;
-   sarpiNativeOcrWaiters.set(id,value=>{clearTimeout(timer);done(id,value,'')});
+   const timer=setTimeout(()=>{sarpiNativeOcrWaiters.delete(id);resolve('')},35000);
+   sarpiNativeOcrWaiters.set(id,{resolve,timer});
    try{window.NativeCardOCR.recognizeCard(dataUrl,id)}
-   catch(error){clearTimeout(timer);finish('')}
+   catch(error){clearTimeout(timer);sarpiNativeOcrWaiters.delete(id);resolve('')}
   });
  }
 '''
@@ -261,3 +258,5 @@ if "class NativeCardOcrBridge" not in k or "ModuleInstallRequest.newBuilder().ad
 
 p.write_text(s, encoding="utf-8")
 print("PASS: V17 adds Google ML Kit Text Recognition 19.0.2 as native on-device primary OCR, installs its model before first use, returns text to the shared camera/gallery analyzer, keeps Tesseract fallback, and tightens Latin-name token extraction.")
+
+# V17.1 fix: resolve the native OCR Promise directly from its stored resolver and clear the timeout correctly.
