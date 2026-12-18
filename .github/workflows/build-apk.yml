@@ -713,7 +713,7 @@ jobs:
           p.write_text(s, encoding="utf-8")
           print("PASS: Manifest camera permission and WebView runtime camera bridge installed and verified.")
           PY
-      - name: Correct portrait-only crop and keep explicit registration confirmation V13.1
+      - name: Guided card crop, stronger OCR fields, portrait isolation and phone layout V14
         shell: bash
         run: |
           python3 build-source/patch_worker_id_scanner_v4.py
@@ -722,8 +722,9 @@ jobs:
           python3 build-source/patch_worker_phone_photo_v11.py
           python3 build-source/patch_worker_card_auto_registration_v12.py
           python3 build-source/patch_worker_card_quality_manual_v13.py
+          python3 build-source/patch_worker_card_ocr_crop_mobile_v14.py
 
-      - name: Set release version 4.3
+      - name: Set release version 4.4
         shell: bash
         run: |
           python3 - <<'PY'
@@ -733,10 +734,10 @@ jobs:
           s=p.read_text(encoding="utf-8")
           if "versionCode 3000" not in s: raise SystemExit("Expected base versionCode 3000 was not found.")
           if "versionName '3.0'" not in s: raise SystemExit("Expected base versionName 3.0 was not found.")
-          s=s.replace("versionCode 3000","versionCode 4003",1)
-          s=s.replace("versionName '3.0'","versionName '4.3'",1)
+          s=s.replace("versionCode 3000","versionCode 4004",1)
+          s=s.replace("versionName '3.0'","versionName '4.4'",1)
           p.write_text(s,encoding="utf-8")
-          print("Corrected portrait crop, reliable OCR and manual worker confirmation V13.1 release: versionCode 4003, versionName 4.3")
+          print("Guided card crop, enhanced OCR, separate card number and mobile layout V14 release: versionCode 4004, versionName 4.4")
           PY
 
       - name: Validate all embedded JavaScript syntax
