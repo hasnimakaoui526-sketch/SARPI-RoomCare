@@ -75,12 +75,12 @@ parser_replacement = r''' function parseCardText(raw){
      const stop=rest.search(nextLabel);
      if(stop>0)rest=rest.slice(0,stop);
      rest=rest.replace(/^[\s:：=;,.#-]+|[\s:：=;,.#-]+$/g,'').trim();
-     if(rest.length>=2&&!noise.test(rest))return rest;
+     if(rest.length>=2&&!noise.test(rest)&&/[A-Za-zÀ-ÖØ-öø-ÿ\u0600-\u06FF]{2}/.test(rest)&&!/^[0-9]/.test(rest))return rest;
     }
     for(let j=i+1;j<Math.min(lines.length,i+3);j++){
      const candidate=lines[j].trim();
      if(!candidate||noise.test(candidate)||nextLabel.test(candidate))continue;
-     if(/^\d/.test(candidate))continue;
+     if(/^\d/.test(candidate)||!/[A-Za-zÀ-ÖØ-öø-ÿ\u0600-\u06FF]{2}/.test(candidate))continue;
      return candidate;
     }
    }
@@ -110,7 +110,7 @@ parser_replacement = r''' function parseCardText(raw){
   const nationalCandidates=nINGroups(ninLines,digits);
   const nationalId=nationalCandidates[0]||'';
 
-  const cardLines=lines.filter(x=>/(?:\bN[°ºo]\b|\bnum[eé]ro\b|\bno[.:]?\b)/i.test(x));
+  const cardLines=lines.filter(x=>/(?:\bN\s*[°ºo]|\bN[o0]\b|\bnum[eé]ro\b|\bno[.:]?\b)/i.test(x));
   let cardNumber='';
   for(const line of cardLines){
    if(/(?:NIN|national|identification|التعريف|الوطني)/i.test(line))continue;
@@ -146,7 +146,7 @@ if count != 1:
 # Include professional card number in OCR quality scoring and consensus.
 s = s2
 s = s.replace("(d.nationalId?35:0)", "(d.nationalId?35:0)+(d.cardNumber?18:0)", 1)
-s = s.replace("const best={name:'',birthDate:'',nationalId:''};", "const best={name:'',surname:'',givenNames:'',birthDate:'',nationalId:'',cardNumber:''};", 1)
+s = s.replace("const best={name:'',surname:'',givenNames:'',birthDate:'',nationalId:'',cardNumber:''};", "const best={name:'',surname:'',givenNames:'',birthDate:'',nationalId:'',cardNumber:''};", 1)
 
 # The UI should reflect the exact values found, and clear stale data first.
 fill_pattern = r" function fillCardFields\(raw,confidence,verified=null\)\{.*?\n \}\n async function ensureCardOcrWorker"
@@ -358,7 +358,7 @@ handler_replacement = r''' let sarpiCropSource=null,sarpiCropRect={x:.05,y:.28,w
    if(!ctx)throw new Error('تعذر تجهيز قص البطاقة.');
    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
    ctx.drawImage(src,sx,sy,sw,sh,0,0,cardCanvas.width,cardCanvas.height);
-   cropper.classList.remove('open');sarpiCropSource=null;
+   cropper.classList.remove('open');
    window.sarpiPendingWorkerPhotoData='';
    const preview=$('nw-worker-photo-preview'),placeholder=$('nw-worker-photo-placeholder');
    if(preview){preview.removeAttribute('src');preview.style.display='none'}
@@ -379,13 +379,14 @@ handler_replacement = r''' let sarpiCropSource=null,sarpiCropRect={x:.05,y:.28,w
    const found=[fields?.givenNames?'الاسم':null,fields?.surname?'اللقب':null,fields?.birthDate?'تاريخ الميلاد':null,fields?.cardNumber?'رقم البطاقة المهنية':null,fields?.nationalId?'رقم التعريف الوطني':null,portrait?'الصورة الشخصية':null].filter(Boolean);
    $('nw-assign').style.display='';
    $('nw-assign').textContent='عرض السرير المتاح';
-   if(status&&found.length)status.textContent='اكتمل التحليل: '+found.join('، ')+'. صحّح الحقول الناقصة يدوياً قبل التسجيل.';
+   if(status)status.textContent=(found.length?'اكتمل التحليل: '+found.join('، ')+'. ':'')+(portrait?'تم عزل الصورة الشخصية.':'لم يتم عزل الصورة الشخصية؛ لم نستخدم صورة البطاقة كبديل. يمكنك رفع صورة العامل منفصلة.')+' صحّح الحقول قبل التسجيل.';
    if(!hasName){
     $('nw-message').textContent='لم تُقرأ خانتا الاسم واللقب بثقة. لم يتم التسجيل. أكمل الاسم واللقب يدوياً ثم اعرض السرير.';
     $('nw-name').focus();
    }else{
     $('nw-message').textContent='البيانات والصورة جاهزة للمراجعة فقط. لن يُسجل العامل إلا بعد اختيار السرير ثم ضغط تأكيد التسجيل.';
    }
+   sarpiCropSource=null;
    $('nw-assign').scrollIntoView({behavior:'smooth',block:'center'});
   }catch(error){
    if(status)status.textContent='تعذر تحليل البطاقة: '+(error?.message||'خطأ غير معروف')+'. يمكنك تعديل إطار القص وتجربة صورة أوضح.';
@@ -498,3 +499,5 @@ if "function nINGroups" not in s or "nationalCandidates" in s:
 
 p.write_text(s, encoding="utf-8")
 print("PASS: V14 mobile viewport fit, adjustable rotate/crop UI, enhanced card-only OCR, strict labeled field extraction, distinct professional-card number, explicit registration confirmation, and separate optional worker portrait upload.")
+
+# V14.1 robustness refinement for label matching and crop retry.
