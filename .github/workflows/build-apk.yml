@@ -713,13 +713,13 @@ jobs:
           p.write_text(s, encoding="utf-8")
           print("PASS: Manifest camera permission and WebView runtime camera bridge installed and verified.")
           PY
-      - name: Add on-device face capture and worker profile photos V8
+      - name: Add full-card OCR and printed portrait extraction V9
         shell: bash
         run: |
           python3 build-source/patch_worker_id_scanner_v4.py
           python3 build-source/patch_worker_face_profiles.py
 
-      - name: Set release version 3.7
+      - name: Set release version 3.8
         shell: bash
         run: |
           python3 - <<'PY'
@@ -729,10 +729,10 @@ jobs:
           s=p.read_text(encoding="utf-8")
           if "versionCode 3000" not in s: raise SystemExit("Expected base versionCode 3000 was not found.")
           if "versionName '3.0'" not in s: raise SystemExit("Expected base versionName 3.0 was not found.")
-          s=s.replace("versionCode 3000","versionCode 3007",1)
-          s=s.replace("versionName '3.0'","versionName '3.7'",1)
+          s=s.replace("versionCode 3000","versionCode 3008",1)
+          s=s.replace("versionName '3.0'","versionName '3.8'",1)
           p.write_text(s,encoding="utf-8")
-          print("Worker ID scanner and face profiles V8 release: versionCode 3007, versionName 3.7")
+          print("Full-card OCR and printed card portrait V9 release: versionCode 3008, versionName 3.8")
           PY
 
       - name: Validate all embedded JavaScript syntax
