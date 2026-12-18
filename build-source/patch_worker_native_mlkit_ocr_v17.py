@@ -72,20 +72,29 @@ if "async function sarpiRunNativeCardOcr" not in s:
 
 # Replace the previous three-pass Tesseract-first stage with ML Kit first,
 # then run Tesseract only when at least one required field is still absent.
-old_stage = r'''  const results=[];
-  for(const job of jobs){
-   await worker.setParameters({tessedit_pageseg_mode:job.psm,preserve_interword_spaces:'1',user_defined_dpi:'300'});
-   const result=await worker.recognize(job.image);
-   const raw=String(result?.data?.text||'').trim();
-   if(raw)results.push({raw,confidence:Number(result?.data?.confidence)||0});
-  }
-  let merged=consensus(results);'''
+# Replace only the analyzer's OCR stage, preserving the V16 focused-name pass.
+analyzer_at = s.find("window.sarpiAnalyzeWorkerCard=async function")
+if analyzer_at < 0:
+    raise SystemExit("Unified card analyzer not found.")
+worker_decl = s.find("  const worker=await ensureCardOcrWorker();", analyzer_at)
+if worker_decl < 0:
+    raise SystemExit("Tesseract worker declaration inside analyzer not found.")
+s = s[:worker_decl] + """  let fallbackWorker=null;
+  const getFallbackWorker=async()=>{
+   if(!fallbackWorker)fallbackWorker=await ensureCardOcrWorker();
+   return fallbackWorker;
+  };""" + s[worker_decl+len("  const worker=await ensureCardOcrWorker();"):]
+stage_start = s.find("  const results=[];", analyzer_at)
+stage_end = s.find("  if(!merged.givenNames||!merged.surname){", stage_start)
+if stage_start < 0 or stage_end < 0:
+    raise SystemExit("V16 analyzer results stage boundaries not found.")
 new_stage = r'''  const results=[];
   const nativeText=await sarpiRunNativeCardOcr(card);
   if(nativeText)results.push({raw:nativeText,confidence:98,engine:'ML Kit 19.0.2'});
   let merged=consensus(results);
   const needFallback=!merged.givenNames||!merged.surname||!merged.nationalId;
   if(needFallback){
+   const worker=await getFallbackWorker();
    for(const job of jobs){
     await worker.setParameters({tessedit_pageseg_mode:job.psm,preserve_interword_spaces:'1',user_defined_dpi:'300'});
     const result=await worker.recognize(job.image);
@@ -93,10 +102,15 @@ new_stage = r'''  const results=[];
     if(raw)results.push({raw,confidence:Number(result?.data?.confidence)||0,engine:'Tesseract fallback'});
    }
    merged=consensus(results);
-  }'''
-if old_stage not in s:
-    raise SystemExit("OCR analyzer stage anchor missing")
-s = s.replace(old_stage, new_stage, 1)
+  }
+'''
+s = s[:stage_start] + new_stage + s[stage_end:]
+# V16's focused name pass uses Tesseract only if either name remains absent.
+focused = "  if(!merged.givenNames||!merged.surname){\n   const nameZone=document.createElement('canvas');"
+focused_new = "  if(!merged.givenNames||!merged.surname){\n   const worker=await getFallbackWorker();\n   const nameZone=document.createElement('canvas');"
+if focused not in s:
+    raise SystemExit("Focused-name fallback block anchor missing.")
+s = s.replace(focused, focused_new, 1)
 
 # Add an on-screen error when both engines fail to return name and surname.
 old_status = "  if(!data.givenNames||!data.surname){\n   $('nw-message').textContent='راجع الاسم واللقب وصحّحهما قبل اختيار السرير.';"
@@ -262,3 +276,5 @@ print("PASS: V17 adds Google ML Kit Text Recognition 19.0.2 as native on-device 
 # V17.1 fix: resolve the native OCR Promise directly from its stored resolver and clear the timeout correctly.
 
 # V17.1 build trigger: fix callback resolution and ship native ML Kit OCR 19.0.2.
+
+# V17.2: lazily initialize Tesseract only as fallback and patch analyzer by actual V16 boundaries.
