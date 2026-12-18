@@ -718,7 +718,7 @@ jobs:
         run: |
           python3 build-source/patch_worker_id_scanner_v4.py
 
-      - name: Set release version 3.4
+      - name: Set release version 3.5
         shell: bash
         run: |
           python3 - <<'PY'
