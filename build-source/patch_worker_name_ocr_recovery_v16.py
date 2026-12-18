@@ -178,3 +178,5 @@ if "sarpiAutoRegisterNewWorker" in s:
 
 p.write_text(s,encoding="utf-8")
 print("PASS: V16 finds name labels anywhere in an OCR line, supports split-line values, aggregates name/surname independently across OCR attempts, and adds focused name-region OCR when either value is missing.")
+
+# Release trigger: rebuild with the V16 name/surname recovery patch.
