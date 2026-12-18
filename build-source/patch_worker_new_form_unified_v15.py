@@ -169,12 +169,12 @@ parser_replacement = r''' function parseCardText(raw){
 
   const digits=v=>normalizeDigits(v).replace(/[^0-9]/g,'');
   let nationalId='';
-  const ninLabel=/(?:\\bNIN\\b|national\\s*(?:identity|identification)\\s*(?:number|no)?|num[eé]ro.{0,18}(?:identification|national)|identification.{0,16}nationale|رقم.{0,18}(?:التعريف|الهوية|الوطني)|التعريف.{0,12}الوطني)/i;
+  const ninLabel=/(?:\bNIN\b|national\s*(?:identity|identification)\s*(?:number|no)?|num[eé]ro.{0,18}(?:identification|national)|identification.{0,16}nationale|رقم.{0,18}(?:التعريف|الهوية|الوطني)|التعريف.{0,12}الوطني)/i;
   for(let i=0;i<lines.length&&!nationalId;i++){
    if(ninLabel.test(lines[i])){
     for(let j=i;j<Math.min(lines.length,i+2);j++){
      const compact=digits(lines[j]);
-     const m=compact.match(/\\d{18}/);
+     const m=compact.match(/\d{18}/);
      if(m){nationalId=m[0];break}
     }
    }
@@ -187,11 +187,11 @@ parser_replacement = r''' function parseCardText(raw){
   }
 
   let cardNumber='';
-  const professional=/carte\\s+professionnelle|professional\\s+card|MULTICATERING/i.test(all);
+  const professional=/carte\s+professionnelle|professional\s+card|MULTICATERING/i.test(all);
   if(professional){
    for(const line of lines){
     const normalized=normalizeDigits(line);
-    const m=normalized.match(/(?:N\\s*[°ºo]|N[o0]|No|num[eé]ro)\\s*[:：#.-]?\\s*(\\d{4,9})(?!\\d)/i);
+    const m=normalized.match(/(?:N\s*[°ºo]|N[o0]|No|num[eé]ro)\s*[:：#.-]?\s*(\d{4,9})(?!\d)/i);
     if(m){cardNumber=m[1];break}
    }
   }
@@ -512,3 +512,5 @@ p.write_text(s, encoding="utf-8")
 print("PASS: V15 new-worker screen now has only camera scan and gallery upload, unified OCR path, separate name/surname/NIN/professional-card fields, face-anchored left-column portrait extraction, compact phone layout, and explicit manual registration confirmation.")
 
 # V15.1: correct JavaScript regular-expression escaping, raise portrait sensitivity, and close all overlays with the form.
+
+# V15.2: regex literals in the NIN and professional-number parser use single regex escapes.
