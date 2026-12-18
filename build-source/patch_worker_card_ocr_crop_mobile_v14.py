@@ -604,3 +604,5 @@ print("PASS: V14 mobile viewport fit, adjustable rotate/crop UI, enhanced card-o
 # V14.4 rebuild trigger after fixing the parser validation condition.
 
 # V14.5 syntax fix: let the untouched fieldScore argument list follow its name exactly once.
+
+# V14.5 rebuild trigger after correcting the OCR function signature.
