@@ -187,6 +187,46 @@ js = r"""
   }
   return best;
  }
+ window.sarpiRecognizeUploadedWorkerCard=async function(source){
+  if(!source||!(source.width||source.videoWidth))throw new Error('صورة البطاقة غير صالحة.');
+  const worker=await ensureCardOcrWorker(),results=[];
+  const maxSide=2200,sw=source.width||source.videoWidth,sh=source.height||source.videoHeight;
+  const scale=Math.min(1,maxSide/Math.max(sw,sh));
+  const base=document.createElement('canvas');base.width=Math.max(1,Math.round(sw*scale));base.height=Math.max(1,Math.round(sh*scale));
+  const bctx=base.getContext('2d');if(!bctx)throw new Error('تعذر تجهيز صورة البطاقة.');
+  bctx.drawImage(source,0,0,base.width,base.height);
+  let bestRaw='',bestScore=-1,bestData={name:'',birthDate:'',nationalId:''};
+  for(const angle of [0,90,180,270]){
+   const rotated=document.createElement('canvas');
+   rotated.width=angle%180?base.height:base.width;
+   rotated.height=angle%180?base.width:base.height;
+   const rctx=rotated.getContext('2d');if(!rctx)continue;
+   rctx.translate(rotated.width/2,rotated.height/2);
+   rctx.rotate(angle*Math.PI/180);
+   rctx.drawImage(base,-base.width/2,-base.height/2);
+   await worker.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1',user_defined_dpi:'300'});
+   const result=await worker.recognize(rotated);
+   const raw=String(result?.data?.text||'').trim();
+   if(!raw)continue;
+   const d=parseCardText(raw),score=fieldScore(raw,d,result?.data?.confidence);
+   results.push({raw,score});
+   if(score>bestScore){bestScore=score;bestRaw=raw;bestData=d}
+   if(d.name&&d.birthDate&&d.name.split(/\s+/).length>=2)break;
+  }
+  if(!bestRaw){
+   $('nw-ocr-status').textContent='لم يتم العثور على نص واضح في الصورة. اختر صورة كاملة للبطاقة مع إضاءة جيدة.';
+   return {name:'',birthDate:'',nationalId:'',raw:''};
+  }
+  const agreed=consensus(results);
+  fillCardFields(bestRaw,null,{
+   name:agreed.name||bestData.name,
+   birthDate:agreed.birthDate||bestData.birthDate,
+   nationalId:agreed.nationalId||bestData.nationalId
+  });
+  return {...(agreed.name||bestData.name?{name:agreed.name||bestData.name}:{}),
+   birthDate:agreed.birthDate||bestData.birthDate,
+   nationalId:agreed.nationalId||bestData.nationalId,raw:bestRaw};
+ };
  async function startAutomaticCardScan(){
   stopCardCamera(false);
   $('nw-ocr-review').style.display='none';
