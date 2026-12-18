@@ -713,15 +713,16 @@ jobs:
           p.write_text(s, encoding="utf-8")
           print("PASS: Manifest camera permission and WebView runtime camera bridge installed and verified.")
           PY
-      - name: Add worker phone gallery photo upload V11
+      - name: Auto-read uploaded cards and auto-register workers V12
         shell: bash
         run: |
           python3 build-source/patch_worker_id_scanner_v4.py
           python3 build-source/patch_worker_face_profiles.py
           python3 build-source/patch_worker_camera_alignment_v10.py
           python3 build-source/patch_worker_phone_photo_v11.py
+          python3 build-source/patch_worker_card_auto_registration_v12.py
 
-      - name: Set release version 4.0
+      - name: Set release version 4.1
         shell: bash
         run: |
           python3 - <<'PY'
@@ -731,10 +732,10 @@ jobs:
           s=p.read_text(encoding="utf-8")
           if "versionCode 3000" not in s: raise SystemExit("Expected base versionCode 3000 was not found.")
           if "versionName '3.0'" not in s: raise SystemExit("Expected base versionName 3.0 was not found.")
-          s=s.replace("versionCode 3000","versionCode 4000",1)
-          s=s.replace("versionName '3.0'","versionName '4.0'",1)
+          s=s.replace("versionCode 3000","versionCode 4001",1)
+          s=s.replace("versionName '3.0'","versionName '4.1'",1)
           p.write_text(s,encoding="utf-8")
-          print("Worker gallery photo upload V11 release: versionCode 4000, versionName 4.0")
+          print("Automatic card upload and worker registration V12 release: versionCode 4001, versionName 4.1")
           PY
 
       - name: Validate all embedded JavaScript syntax
