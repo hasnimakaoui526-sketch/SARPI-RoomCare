@@ -732,7 +732,7 @@ jobs:
         run: |
           python3 build-source/patch_worker_paddle_ocr_v18.py
 
-      - name: Set release version 4.8
+      - name: Set release version 4.8.1
         shell: bash
         run: |
           python3 - <<'PY'
@@ -742,10 +742,10 @@ jobs:
           s=p.read_text(encoding="utf-8")
           if "versionCode 3000" not in s: raise SystemExit("Expected base versionCode 3000 was not found.")
           if "versionName '3.0'" not in s: raise SystemExit("Expected base versionName 3.0 was not found.")
-          s=s.replace("versionCode 3000","versionCode 4008",1)
-          s=s.replace("versionName '3.0'","versionName '4.8'",1)
+          s=s.replace("versionCode 3000","versionCode 4009",1)
+          s=s.replace("versionName '3.0'","versionName '4.8.1'",1)
           p.write_text(s,encoding="utf-8")
-          print("PaddleOCR PP-OCRv6 small on-device OCR with ML Kit/Tesseract fallbacks V18 release: versionCode 4008, versionName 4.8")
+          print("PaddleOCR PP-OCRv6 small on-device OCR with ML Kit/Tesseract fallbacks V18 release: versionCode 4009, versionName 4.8.1")
           PY
 
       - name: Validate all embedded JavaScript syntax
