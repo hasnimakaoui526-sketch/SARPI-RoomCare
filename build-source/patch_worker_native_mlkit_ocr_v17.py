@@ -278,3 +278,5 @@ print("PASS: V17 adds Google ML Kit Text Recognition 19.0.2 as native on-device 
 # V17.1 build trigger: fix callback resolution and ship native ML Kit OCR 19.0.2.
 
 # V17.2: lazily initialize Tesseract only as fallback and patch analyzer by actual V16 boundaries.
+
+# V17.2 rebuild trigger after lazy fallback and analyzer-boundary correction.
