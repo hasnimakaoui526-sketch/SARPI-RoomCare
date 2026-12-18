@@ -58,7 +58,7 @@ s = s.replace(old_break, new_break, 1)
 # B. Replace face extraction: test all four orientations, accept only a
 # small, high-confidence face box, then crop tightly around the printed
 # head-and-shoulders portrait. Never fall back to a crop of the whole card.
-extractor_pattern = r" window\.sarpiExtractCardPortrait=async cardCanvas=>\{.*?\n \};\n window\.sarpiCardPortraitCaptured="
+extractor_pattern = r" window\.sarpiExtractCardPortrait=async cardCanvas=>\{.*?\n \};\n window\.sarpiSetWorkerPhoto="
 extractor = r''' window.sarpiExtractCardPortrait=async cardCanvas=>{
   if(!cardCanvas||!cardCanvas.width||!cardCanvas.height)throw new Error('صورة البطاقة غير صالحة.');
   const model=await ensurePortraitDetector();
@@ -109,10 +109,15 @@ extractor = r''' window.sarpiExtractCardPortrait=async cardCanvas=>{
   if(data.length>220000)throw new Error('حجم الصورة المقتطعة أكبر من الحد المسموح.');
   return data;
  };
- window.sarpiCardPortraitCaptured='''
+ window.sarpiSetWorkerPhoto='''
 s2, count = re.subn(extractor_pattern, lambda _m: extractor, s, count=1, flags=re.S)
 if count != 1:
     raise SystemExit("Could not replace the old oversized/incorrect portrait cropper")
+s = s2
+if "sourceW=cardCanvas.width" not in s or "if(fw>rotated.width*.18" not in s:
+    raise SystemExit("V13 strict portrait extraction did not persist in the HTML.")
+if "window.sarpiSetWorkerPhoto=async(data,sourceLabel)=>" not in s:
+    raise SystemExit("Worker photo persistence function was lost during portrait replacement.")
 
 # The live camera sends only the actual card guide to face extraction rather
 # than the whole portrait camera frame and background.
@@ -228,3 +233,5 @@ print("PASS: V13 disables automatic worker creation; card upload now fills field
 # Build trigger: execute V13 manual-confirmation and isolated-portrait correction.
 
 # Concurrency trigger: latest-quality build supersedes stalled previous signed build.
+
+# Rebuild trigger: corrected extractor replacement boundary; preserve photo-save handler.
