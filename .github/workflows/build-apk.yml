@@ -713,7 +713,7 @@ jobs:
           p.write_text(s, encoding="utf-8")
           print("PASS: Manifest camera permission and WebView runtime camera bridge installed and verified.")
           PY
-      - name: Unified camera/gallery worker card scan, compact registration screen and separated ID fields V15
+      - name: Advanced name/surname OCR recovery, field-level consensus and focused name scan V16
         shell: bash
         run: |
           python3 build-source/patch_worker_id_scanner_v4.py
@@ -724,8 +724,9 @@ jobs:
           python3 build-source/patch_worker_card_quality_manual_v13.py
           python3 build-source/patch_worker_card_ocr_crop_mobile_v14.py
           python3 build-source/patch_worker_new_form_unified_v15.py
+          python3 build-source/patch_worker_name_ocr_recovery_v16.py
 
-      - name: Set release version 4.5
+      - name: Set release version 4.6
         shell: bash
         run: |
           python3 - <<'PY'
@@ -735,10 +736,10 @@ jobs:
           s=p.read_text(encoding="utf-8")
           if "versionCode 3000" not in s: raise SystemExit("Expected base versionCode 3000 was not found.")
           if "versionName '3.0'" not in s: raise SystemExit("Expected base versionName 3.0 was not found.")
-          s=s.replace("versionCode 3000","versionCode 4005",1)
-          s=s.replace("versionName '3.0'","versionName '4.5'",1)
+          s=s.replace("versionCode 3000","versionCode 4006",1)
+          s=s.replace("versionName '3.0'","versionName '4.6'",1)
           p.write_text(s,encoding="utf-8")
-          print("Unified camera/gallery worker scan, minimal worker form and separated ID fields V15 release: versionCode 4005, versionName 4.5")
+          print("Advanced name/surname OCR recovery and focused card-name scanning V16 release: versionCode 4006, versionName 4.6")
           PY
 
       - name: Validate all embedded JavaScript syntax
