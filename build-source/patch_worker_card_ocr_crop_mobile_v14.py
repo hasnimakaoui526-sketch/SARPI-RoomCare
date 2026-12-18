@@ -226,6 +226,95 @@ if count!=1:
     raise SystemExit("Could not upgrade uploaded-card OCR path")
 s=s2
 
+# V14 portrait extraction: use a detected face as a tight anchor, then a
+# bounded left-side portrait slot for the known professional-card layout.
+extractor_pattern = r" window\.sarpiExtractCardPortrait=async cardCanvas=>\{.*?\n \};\n window\.sarpiSetWorkerPhoto="
+extractor_replacement = r''' window.sarpiExtractCardPortrait=async cardCanvas=>{
+  if(!cardCanvas||!cardCanvas.width||!cardCanvas.height)throw new Error('صورة البطاقة غير صالحة.');
+  const W=cardCanvas.width,H=cardCanvas.height;
+  let detectorModel=null,best=null;
+  try{detectorModel=await ensurePortraitDetector()}catch(error){console.warn('Face detector unavailable; using card portrait zone.',error)}
+  if(detectorModel){
+   for(const angle of (W>=H?[0,180,90,270]:[90,270,0,180])){
+    const rotated=document.createElement('canvas');
+    rotated.width=angle%180?H:W;rotated.height=angle%180?W:H;
+    const rc=rotated.getContext('2d');if(!rc)continue;
+    rc.translate(rotated.width/2,rotated.height/2);rc.rotate(angle*Math.PI/180);
+    rc.drawImage(cardCanvas,-W/2,-H/2);
+    let detections=[];
+    try{detections=detectorModel.detect(rotated)?.detections||[]}catch(_){}
+    for(const d of detections){
+     const b=d.boundingBox||{},x=Number(b.originX),y=Number(b.originY),fw=Number(b.width),fh=Number(b.height);
+     const confidence=Number(d.categories?.[0]?.score)||0;
+     if(!Number.isFinite(x)||!Number.isFinite(y)||fw<7||fh<7||confidence<.22)continue;
+     if(fw>rotated.width*.22||fh>rotated.height*.30)continue;
+     const area=fw*fh,candidate={canvas:rotated,x,y,fw,fh,confidence,quality:confidence*100+Math.sqrt(area)*.2};
+     if(!best||candidate.quality>best.quality)best=candidate;
+    }
+   }
+  }
+  const out=document.createElement('canvas');out.width=320;out.height=400;
+  const ctx=out.getContext('2d');if(!ctx)throw new Error('تعذر تجهيز صورة العامل.');
+  ctx.fillStyle='#f4f0e8';ctx.fillRect(0,0,320,400);
+  if(best){
+   const {canvas,x,y,fw,fh}=best;
+   const cropW=Math.min(fw*2.75,canvas.width*.30),cropH=Math.min(fh*3.25,canvas.height*.82);
+   const sx=clamp(x+fw*.5-cropW*.5,0,canvas.width-cropW);
+   const sy=clamp(y-fh*.28,0,canvas.height-cropH);
+   ctx.drawImage(canvas,sx,sy,cropW,cropH,0,0,320,400);
+  }else{
+   /* Bounded fallback for this professional-card layout: portrait at left.
+      It cannot accidentally save the whole card or the desk background. */
+   let portraitCard=cardCanvas;
+   if(W<H){
+    portraitCard=document.createElement('canvas');portraitCard.width=H;portraitCard.height=W;
+    const rc=portraitCard.getContext('2d');
+    if(!rc)throw new Error('تعذر تدوير البطاقة.');
+    rc.translate(H/2,W/2);rc.rotate(-Math.PI/2);rc.drawImage(cardCanvas,-W/2,-H/2);
+   }
+   const pw=portraitCard.width,ph=portraitCard.height;
+   const sx=pw*.025,sy=ph*.105,sw=pw*.295,sh=ph*.78;
+   const fit=Math.min(320/sw,400/sh),dw=sw*fit,dh=sh*fit;
+   ctx.drawImage(portraitCard,sx,sy,sw,sh,(320-dw)/2,(400-dh)/2,dw,dh);
+  }
+  let data=out.toDataURL('image/jpeg',.82);
+  if(data.length>180000)data=out.toDataURL('image/jpeg',.68);
+  if(data.length>220000)throw new Error('حجم الصورة الشخصية أكبر من الحد المسموح.');
+  return data;
+ };
+ window.sarpiSetWorkerPhoto='''
+s2,count=re.subn(extractor_pattern,lambda _m:extractor_replacement,s,count=1,flags=re.S)
+if count!=1:
+    raise SystemExit("Could not replace portrait cropper with face-anchored/bounded crop")
+s=s2
+if "const pw=portraitCard.width,ph=portraitCard.height" not in s or "window.sarpiSetWorkerPhoto=async(data,sourceLabel)=>" not in s:
+    raise SystemExit("V14 portrait-crop validation failed")
+
+# Append the final mobile overrides after the legacy rules so they win the CSS cascade.
+worker_style=s.find('<style id="sarpi-new-worker-style">')
+if worker_style<0:
+    raise SystemExit("Worker registration style block missing")
+style_end=s.find('</style>',worker_style)
+if style_end<0:
+    raise SystemExit("Worker registration style closing tag missing")
+mobile_css = r"""
+#sarpi-new-worker{align-items:flex-start;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top,0px) + 8px) 10px calc(env(safe-area-inset-bottom,0px) + 12px)}
+#sarpi-new-worker .nw-card{width:min(100%,430px);max-height:calc(100vh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 16px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 14px calc(16px + env(safe-area-inset-bottom,0px))}
+@supports(height:100dvh){#sarpi-new-worker .nw-card{max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 16px)}}
+#sarpi-new-worker .nw-head{margin-bottom:10px}
+#sarpi-new-worker .nw-label{margin:10px 2px 6px;font-size:11px}
+#sarpi-new-worker .nw-res{min-height:48px}
+#sarpi-new-worker .nw-name{height:44px}
+#sarpi-new-worker .nw-submit{height:auto;min-height:46px;margin-top:10px;padding:10px 12px}
+#sarpi-new-worker #nw-assign{position:sticky;bottom:0;z-index:8;margin-top:10px;box-shadow:0 -8px 18px #0b0d12,0 7px 22px #0007}
+#sarpi-new-worker #nw-message{padding:0 4px 4px;font-size:10px}
+#sarpi-new-worker #nw-worker-photo-area{margin-top:10px!important;padding:10px!important}
+#sarpi-new-worker #nw-worker-photo-preview{width:84px!important;height:106px!important}
+#sarpi-new-worker #nw-ocr-review{max-height:84px!important}
+#nw-camera-panel{padding:calc(env(safe-area-inset-top,0px) + 10px) 12px calc(env(safe-area-inset-bottom,0px) + 12px)!important;overflow-y:auto}
+"""
+s=s[:style_end] + mobile_css + s[style_end:]
+
 # E. Crop editor: allow the user to rotate, reposition and resize a landscape
 # crop around the actual card before OCR/portrait extraction. This is vital for
 # gallery photos where the card occupies only part of a larger photograph.
@@ -501,3 +590,5 @@ p.write_text(s, encoding="utf-8")
 print("PASS: V14 mobile viewport fit, adjustable rotate/crop UI, enhanced card-only OCR, strict labeled field extraction, distinct professional-card number, explicit registration confirmation, and separate optional worker portrait upload.")
 
 # V14.1 robustness refinement for label matching and crop retry.
+
+# V14.2: replace oversized portrait crop with face-anchored crop and bounded left-card fallback; finalize CSS after legacy rules.
