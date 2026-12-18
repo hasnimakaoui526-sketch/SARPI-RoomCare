@@ -2,8 +2,8 @@ from pathlib import Path
 
 p = Path("app/src/main/assets/index.html")
 s = p.read_text(encoding="utf-8")
-if "SARPI-WORKER-ID-SCANNER-V6" in s:
-    raise SystemExit("V6 already applied")
+if "SARPI-WORKER-ID-SCANNER-V7" in s:
+    raise SystemExit("V7 already applied")
 if "SARPI-WORKER-ID-SCANNER-V3" not in s:
     raise SystemExit("V3 marker missing")
 
@@ -22,7 +22,7 @@ if start < 0 or end < 0:
     raise SystemExit("Scanner block anchors missing")
 
 js = r"""
- /* SARPI-WORKER-ID-SCANNER-V6 */
+ /* SARPI-WORKER-ID-SCANNER-V7 */
  const scanButton=$('nw-scan-card'),cameraPanel=$('nw-camera-panel'),video=$('nw-camera-video');
  let cameraStream=null,ocrWorker=null,scanLoopActive=false;
  const waitForScan=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -110,15 +110,28 @@ js = r"""
   await ocrWorker.setParameters({preserve_interword_spaces:'1',user_defined_dpi:'300'});
   return ocrWorker;
  }
- function prepareCardFrame(canvas,ctx,mode,source=video){
-  const w=source.videoWidth||source.width,h=source.videoHeight||source.height;if(!w||!h)return false;
-  /* Crop only the gold guide and cap OCR input size to keep Android processing fast. */
-  const sx=Math.round(w*.05),sy=Math.round(h*.25),sw=Math.round(w*.90),sh=Math.round(h*.50);
-  const scale=Math.min(2.2,Math.max(1.0,1600/sw));
-  canvas.width=Math.round(sw*scale);canvas.height=Math.round(sh*scale);
+ function cardGuideCrop(source=video){
+  const w=source.videoWidth||source.width,h=source.videoHeight||source.height;
+  if(!w||!h)return null;
+  const rect=video.parentElement?.getBoundingClientRect?.();
+  const boxAspect=rect&&rect.width>0&&rect.height>0?rect.width/rect.height:4/5;
+  const sourceAspect=w/h;
+  let vx=0,vy=0,vw=w,vh=h;
+  /* Match object-fit:cover exactly; avoid reading the sides cropped out of the live preview. */
+  if(sourceAspect>boxAspect){vw=h*boxAspect;vx=(w-vw)/2;}
+  else{vh=w/boxAspect;vy=(h-vh)/2;}
+  return {sx:Math.round(vx+vw*.05),sy:Math.round(vy+vh*.25),
+   sw:Math.round(vw*.90),sh:Math.round(vh*.50)};
+ }
+ function prepareCardFrame(canvas,ctx,mode,source=video,crop=null){
+  const w=source.videoWidth||source.width,h=source.videoHeight||source.height;
+  const area=crop||cardGuideCrop(source);
+  if(!w||!h||!area||area.sw<2||area.sh<2)return false;
+  const scale=Math.min(2.2,Math.max(1.0,1600/area.sw));
+  canvas.width=Math.round(area.sw*scale);canvas.height=Math.round(area.sh*scale);
   ctx.save();
   ctx.filter=mode==='sharp'?'grayscale(1) contrast(1.58) brightness(1.10)':'grayscale(1) contrast(1.28) brightness(1.18)';
-  ctx.drawImage(source,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
+  ctx.drawImage(source,area.sx,area.sy,area.sw,area.sh,0,0,canvas.width,canvas.height);
   ctx.restore();
   if(mode==='binary'){
    const im=ctx.getImageData(0,0,canvas.width,canvas.height),px=im.data;
@@ -126,6 +139,30 @@ js = r"""
    ctx.putImageData(im,0,0);
   }
   return true;
+ }
+ function measureCardFrame(source,crop,sampleCanvas,sampleCtx,previous){
+  sampleCanvas.width=240;sampleCanvas.height=150;
+  sampleCtx.drawImage(source,crop.sx,crop.sy,crop.sw,crop.sh,0,0,240,150);
+  const data=sampleCtx.getImageData(0,0,240,150).data;
+  const gray=new Uint8Array(240*150);
+  let sum=0,sumSq=0,edgeCount=0,lapSum=0,lapSq=0,motionSum=0;
+  for(let i=0,p=0;i<data.length;i+=4,p++){
+   const v=Math.round(data[i]*.299+data[i+1]*.587+data[i+2]*.114);
+   gray[p]=v;sum+=v;sumSq+=v*v;
+   if(previous)motionSum+=Math.abs(v-previous[p]);
+  }
+  for(let y=1;y<149;y++)for(let x=1;x<239;x++){
+   const p=y*240+x,c=gray[p],right=gray[p+1],down=gray[p+240];
+   if(Math.abs(c-right)>22)edgeCount++;
+   if(Math.abs(c-down)>22)edgeCount++;
+   const lap=4*c-gray[p-1]-gray[p+1]-gray[p-240]-gray[p+240];
+   lapSum+=lap;lapSq+=lap*lap;
+  }
+  const total=240*150,mean=sum/total,variance=Math.max(0,sumSq/total-mean*mean);
+  const lapN=238*148,lapMean=lapSum/lapN,sharpness=Math.max(0,lapSq/lapN-lapMean*lapMean);
+  const edgeDensity=edgeCount/(2*lapN),motion=previous?motionSum/total:999;
+  const readable=mean>38&&mean<248&&Math.sqrt(variance)>18&&edgeDensity>.014&&sharpness>25;
+  return {gray,mean,contrast:Math.sqrt(variance),edgeDensity,sharpness,motion,readable};
  }
  function consensus(results){
   const counts=new Map();
@@ -154,37 +191,80 @@ js = r"""
   stopCardCamera(false);
   $('nw-ocr-review').style.display='none';
   cameraPanel.style.display='flex';
-  $('nw-ocr-status').textContent='جارٍ فتح الكاميرا الخلفية…';
   scanButton.disabled=true;
   const retry=$('nw-camera-retry');if(retry)retry.disabled=true;
   scanLoopActive=true;
-  const results=[];let bestRaw='',bestScore=0,attempt=0;
   const scanStarted=Date.now();
   try{
-   if(!navigator.mediaDevices?.getUserMedia)throw new Error('الكاميرا غير مدعومة في WebView.');
    if(!window.Tesseract)throw new Error('محرك OCR غير محمّل. تحقق من الإنترنت ثم أعد المحاولة.');
-   cameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
+   /* Load and initialize OCR before opening the camera: no need to hold the phone while languages download. */
+   $('nw-ocr-status').textContent='جارٍ تجهيز محرك القراءة قبل تشغيل الكاميرا…';
+   const worker=await ensureCardOcrWorker();
+   if(!scanLoopActive)return;
+   if(!navigator.mediaDevices?.getUserMedia)throw new Error('الكاميرا غير مدعومة في WebView.');
+   $('nw-ocr-status').textContent='تم تجهيز الماسح. تُفتح الكاميرا الآن وتلتقط البطاقة تلقائياً عند وضوحها وثباتها…';
+   cameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{
+    facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080},
+    focusMode:{ideal:'continuous'},exposureMode:{ideal:'continuous'}
+   }});
    if(!scanLoopActive)return;
    video.srcObject=cameraStream;await video.play();
-   const worker=await ensureCardOcrWorker();if(!scanLoopActive||!cameraStream)return;
-   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
-   if(!ctx)throw new Error('تعذر تجهيز صورة الكاميرا.');
-   $('nw-ocr-status').textContent='ضع البطاقة كاملة داخل الإطار وثبّت الهاتف لحظة لالتقاط صورة واضحة…';
-   await waitForScan(700);
-   for(let wait=0;wait<20&&scanLoopActive&&(!video.videoWidth||video.readyState<2);wait++)await waitForScan(100);
+   const track=cameraStream.getVideoTracks()[0];
+   try{
+    const caps=track?.getCapabilities?.()||{},advanced={};
+    if(Array.isArray(caps.focusMode)&&caps.focusMode.includes('continuous'))advanced.focusMode='continuous';
+    if(Array.isArray(caps.exposureMode)&&caps.exposureMode.includes('continuous'))advanced.exposureMode='continuous';
+    if(Array.isArray(caps.whiteBalanceMode)&&caps.whiteBalanceMode.includes('continuous'))advanced.whiteBalanceMode='continuous';
+    if(Object.keys(advanced).length)await track.applyConstraints({advanced:[advanced]});
+   }catch(_){}
+   await waitForScan(900);
+   const sampleCanvas=document.createElement('canvas'),sampleCtx=sampleCanvas.getContext('2d',{willReadFrequently:true});
+   const captureCanvas=document.createElement('canvas'),captureCtx=captureCanvas.getContext('2d');
+   if(!sampleCtx||!captureCtx)throw new Error('تعذر تجهيز التقاط صورة البطاقة.');
+   $('nw-ocr-status').textContent='وجّه البطاقة داخل الإطار الذهبي فقط. سيُلتقط التصوير تلقائياً عند ثبات الصورة ووضوح الكتابة؛ لا تضغط أي زر ولا تنتظر بعد الالتقاط.';
+   let previous=null,stableFrames=0,qualityFrames=0,lastStatus=0,captured=null,capturedCrop=null;
+   const detectionStarted=Date.now();
+   while(scanLoopActive&&cameraStream&&Date.now()-detectionStarted<25000){
+    if(video.readyState<2||!video.videoWidth){await waitForScan(180);continue;}
+    const crop=cardGuideCrop(video);
+    if(!crop){await waitForScan(180);continue;}
+    const q=measureCardFrame(video,crop,sampleCanvas,sampleCtx,previous);
+    if(q.readable&&q.motion<8.5){stableFrames++;qualityFrames++;}
+    else if(q.readable&&q.motion<13){stableFrames=Math.max(0,stableFrames-1);qualityFrames++;}
+    else{stableFrames=0;qualityFrames=0;}
+    previous=q.gray;
+    if(stableFrames>=5){
+     captureCanvas.width=video.videoWidth;captureCanvas.height=video.videoHeight;
+     captureCtx.drawImage(video,0,0,captureCanvas.width,captureCanvas.height);
+     captured=captureCanvas;capturedCrop=crop;
+     break;
+    }
+    if(Date.now()-lastStatus>1100){
+     $('nw-ocr-status').textContent=q.readable
+      ?'اكتُشفت كتابة البطاقة. جارٍ تثبيت التركيز تلقائياً…'
+      :'ابعد البطاقة قليلاً عن اللمعان وقرّبها داخل الإطار حتى تظهر الكتابة بوضوح…';
+     lastStatus=Date.now();
+    }
+    await waitForScan(180);
+   }
    if(!scanLoopActive)return;
-   if(!video.videoWidth||!video.videoHeight)throw new Error('لم تصل صورة الكاميرا بعد. أعد المحاولة.');
-   /* Freeze one frame so both readings compare the exact same card image. */
-   const source=document.createElement('canvas');
-   source.width=video.videoWidth;source.height=video.videoHeight;
-   const sourceCtx=source.getContext('2d');
-   if(!sourceCtx)throw new Error('تعذر التقاط صورة البطاقة.');
-   sourceCtx.drawImage(video,0,0,source.width,source.height);
+   if(!captured){
+    stopCardCamera(false);
+    $('nw-ocr-status').textContent='لم تُلتقط البطاقة تلقائياً لأن الصورة لم تصبح واضحة وثابتة. أعد توجيه الكاميرا نحو البطاقة مع إضاءة أفضل ثم اضغط إعادة المحاولة.';
+    return;
+   }
+   /* Stop camera immediately after the automatic shutter; OCR now runs on the frozen image. */
+   if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;}
+   video.srcObject=null;
+   $('nw-ocr-status').textContent='تم التقاط البطاقة تلقائياً وإغلاق الكاميرا. جارٍ تحليل الصورة…';
+   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
+   if(!ctx)throw new Error('تعذر تجهيز صورة البطاقة للتحليل.');
+   const results=[];let bestRaw='',bestScore=0,attempt=0;
    const modes=['sharp','binary'];
-   for(let pass=0;pass<modes.length&&scanLoopActive&&cameraStream;pass++){
+   for(let pass=0;pass<modes.length&&scanLoopActive;pass++){
     const mode=modes[pass];
-    $('nw-ocr-status').textContent=pass===0?'القراءة الذكية 1/2 · تحليل الصورة المحسّنة…':'تحسين اختياري 2/2 · فحص الجزء غير الواضح فقط…';
-    if(!prepareCardFrame(canvas,ctx,mode,source))throw new Error('تعذر تجهيز إطار البطاقة.');
+    $('nw-ocr-status').textContent=pass===0?'تم التصوير. قراءة البطاقة وتحليل الحقول…':'تحسين القراءة والتحقق من الحقول…';
+    if(!prepareCardFrame(canvas,ctx,mode,captured,capturedCrop))throw new Error('تعذر قص منطقة البطاقة.');
     await worker.setParameters({tessedit_pageseg_mode:mode==='binary'?'11':'6'});
     const result=await worker.recognize(canvas);attempt++;
     if(!scanLoopActive)break;
@@ -193,9 +273,6 @@ js = r"""
     if(raw.length&&score>bestScore){bestScore=score;bestRaw=raw;}
     if(raw.length)results.push({raw,score});
     const agreed=consensus(results);
-    const found=[agreed.name?'الاسم':null,agreed.birthDate?'الميلاد':null,agreed.nationalId?'الرقم الوطني':null].filter(Boolean);
-    $('nw-ocr-status').textContent='القراءة '+attempt+'/2 · '+(found.length?'اكتُشف: '+found.join('، '):'جارٍ التحقق من وضوح النص…');
-    /* Stop after the first pass when the two core fields are present. */
     if(agreed.name&&agreed.birthDate)break;
    }
    if(scanLoopActive){
@@ -203,8 +280,8 @@ js = r"""
     if(bestRaw){
      fillCardFields(bestRaw,null,agreed);
      const elapsed=((Date.now()-scanStarted)/1000).toFixed(1);
-     $('nw-ocr-status').textContent='اكتمل المسح الذكي بعد '+attempt+' قراءة في '+elapsed+' ثانية. راجع الخانات قبل الحفظ؛ الحقول غير المقروءة تُترك فارغة.';
-    }else $('nw-ocr-status').textContent='لم تُقرأ البطاقة بوضوح. نظّف العدسة، حسّن الإضاءة وثبّت البطاقة داخل الإطار ثم أعد المحاولة، أو أدخل البيانات يدوياً.';
+     $('nw-ocr-status').textContent='اكتمل الالتقاط والتحليل تلقائياً خلال '+elapsed+' ثانية. راجع البيانات قبل الحفظ؛ لم يحتج الأمر إلى حمل الهاتف أثناء التحليل.';
+    }else $('nw-ocr-status').textContent='تم التقاط الصورة، لكن النص لم يُقرأ بوضوح. راجع الإضاءة والانعكاس ثم أعد المسح.';
    }
    stopCardCamera(false);
   }catch(err){
@@ -220,4 +297,4 @@ js = r"""
 """
 s = s[:start] + js + "\n" + s[end:]
 p.write_text(s, encoding="utf-8")
-print("PASS: V6 Tesseract.js 7, frozen-frame OCR, adaptive one-or-two-pass recognition, validated extraction, and review-first field filling.")
+print("PASS: V7 preloaded OCR, automatic stable-and-sharp card capture, autofocus, exact preview crop, immediate camera release, and OCR on the frozen image.")
