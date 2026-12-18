@@ -142,7 +142,7 @@ handler_replacement = r''' function readUploadedCardCanvas(file){
   }
  });
  let detector=null,detectorPromise=null;'''
-s2, count = re.subn(handler_pattern, handler_replacement, s, count=1, flags=re.S)
+s2, count = re.subn(handler_pattern, lambda _match: handler_replacement, s, count=1, flags=re.S)
 if count != 1:
     raise SystemExit("Could not replace V11 photo-only handler with automatic card OCR and registration")
 s = s2
@@ -168,3 +168,5 @@ p.write_text(s, encoding="utf-8")
 print("PASS: choosing a full ID-card photo now runs multilingual OCR in four orientations, extracts the printed portrait, fills name/date/NIN, then automatically saves the worker record and assigns the first available bed in the selected residence. Existing-worker direct gallery photo updates remain unchanged.")
 
 # Build trigger: include the V12 automatic OCR and worker assignment workflow update.
+
+# Retry trigger: use a literal replacement callback to preserve JavaScript regex backslashes.
