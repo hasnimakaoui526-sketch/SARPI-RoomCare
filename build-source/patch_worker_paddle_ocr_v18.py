@@ -83,6 +83,12 @@ if missing:
 g, n = re.subn(r"minSdk\s+24\b", "minSdk 26", g, count=1)
 if n != 1:
     raise SystemExit("Expected minSdk 24 base was not found; refusing an uncontrolled Gradle change.")
+# Package only Android phone ABIs; omit x86/x86_64 emulator libraries.
+default_config = re.search(r"defaultConfig\\s*\\{", g)
+if not default_config:
+    raise SystemExit("Gradle defaultConfig block missing.")
+if "abiFilters" not in g:
+    g = g[:default_config.end()] + "\\n        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }" + g[default_config.end():]
 GRADLE.write_text(g, encoding="utf-8")
 
 # Native bridge: run PaddleOCR entirely on-device, load the bundled models once,
