@@ -592,3 +592,5 @@ print("PASS: V14 mobile viewport fit, adjustable rotate/crop UI, enhanced card-o
 # V14.1 robustness refinement for label matching and crop retry.
 
 # V14.2: replace oversized portrait crop with face-anchored crop and bounded left-card fallback; finalize CSS after legacy rules.
+
+# Release trigger: apply V14 after the workflow has the V14 step enabled.
