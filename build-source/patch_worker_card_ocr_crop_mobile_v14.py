@@ -138,7 +138,7 @@ parser_replacement = r''' function parseCardText(raw){
   }
   return out;
  }
- function fieldScore(raw,d,confidence)'''
+ function fieldScore'''
 s2, count = re.subn(parser_pattern, lambda _m: parser_replacement, s, count=1, flags=re.S)
 if count != 1:
     raise SystemExit("Could not replace card text parser")
@@ -602,3 +602,5 @@ print("PASS: V14 mobile viewport fit, adjustable rotate/crop UI, enhanced card-o
 # V14.4 validation fix: require the labeled national-ID candidate parser instead of rejecting it.
 
 # V14.4 rebuild trigger after fixing the parser validation condition.
+
+# V14.5 syntax fix: let the untouched fieldScore argument list follow its name exactly once.
