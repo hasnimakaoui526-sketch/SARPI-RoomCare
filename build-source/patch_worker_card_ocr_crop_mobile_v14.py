@@ -596,3 +596,5 @@ print("PASS: V14 mobile viewport fit, adjustable rotate/crop UI, enhanced card-o
 # Release trigger: apply V14 after the workflow has the V14 step enabled.
 
 # V14.3 validation fix: check the actual cropper section ID.
+
+# V14.3 retry trigger after correcting the cropper markup assertion.
