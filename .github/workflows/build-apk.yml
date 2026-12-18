@@ -717,6 +717,7 @@ jobs:
         shell: bash
         run: |
           python3 build-source/patch_worker_id_scanner_v4.py
+          python3 build-source/patch_worker_face_profiles.py
 
       - name: Set release version 3.7
         shell: bash
