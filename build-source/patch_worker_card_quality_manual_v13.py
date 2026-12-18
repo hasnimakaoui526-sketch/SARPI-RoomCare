@@ -226,3 +226,5 @@ p.write_text(s, encoding="utf-8")
 print("PASS: V13 disables automatic worker creation; card upload now fills fields and prepares a portrait only; the original bed-preview and explicit confirmation actions are required to save. OCR no longer guesses names from company text or takes unlabeled dates/number strings. Portrait extraction tries four orientations, accepts only a small high-confidence face, and refuses whole-card fallback. OCR downloads only French and English language packs.")
 
 # Build trigger: execute V13 manual-confirmation and isolated-portrait correction.
+
+# Concurrency trigger: latest-quality build supersedes stalled previous signed build.
