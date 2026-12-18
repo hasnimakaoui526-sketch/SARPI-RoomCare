@@ -260,3 +260,5 @@ p.write_text(s, encoding="utf-8")
 print("PASS: V17 adds Google ML Kit Text Recognition 19.0.2 as native on-device primary OCR, installs its model before first use, returns text to the shared camera/gallery analyzer, keeps Tesseract fallback, and tightens Latin-name token extraction.")
 
 # V17.1 fix: resolve the native OCR Promise directly from its stored resolver and clear the timeout correctly.
+
+# V17.1 build trigger: fix callback resolution and ship native ML Kit OCR 19.0.2.
