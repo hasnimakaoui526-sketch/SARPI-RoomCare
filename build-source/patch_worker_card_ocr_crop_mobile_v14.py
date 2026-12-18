@@ -600,3 +600,5 @@ print("PASS: V14 mobile viewport fit, adjustable rotate/crop UI, enhanced card-o
 # V14.3 retry trigger after correcting the cropper markup assertion.
 
 # V14.4 validation fix: require the labeled national-ID candidate parser instead of rejecting it.
+
+# V14.4 rebuild trigger after fixing the parser validation condition.
