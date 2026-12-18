@@ -718,8 +718,9 @@ jobs:
         run: |
           python3 build-source/patch_worker_id_scanner_v4.py
           python3 build-source/patch_worker_face_profiles.py
+          python3 build-source/patch_worker_camera_alignment_v10.py
 
-      - name: Set release version 3.8
+      - name: Set release version 3.9
         shell: bash
         run: |
           python3 - <<'PY'
@@ -729,10 +730,10 @@ jobs:
           s=p.read_text(encoding="utf-8")
           if "versionCode 3000" not in s: raise SystemExit("Expected base versionCode 3000 was not found.")
           if "versionName '3.0'" not in s: raise SystemExit("Expected base versionName 3.0 was not found.")
-          s=s.replace("versionCode 3000","versionCode 3008",1)
-          s=s.replace("versionName '3.0'","versionName '3.8'",1)
+          s=s.replace("versionCode 3000","versionCode 3009",1)
+          s=s.replace("versionName '3.0'","versionName '3.9'",1)
           p.write_text(s,encoding="utf-8")
-          print("Full-card OCR and printed card portrait V9 release: versionCode 3008, versionName 3.8")
+          print("Camera alignment and reliable card capture V10 release: versionCode 3009, versionName 3.9")
           PY
 
       - name: Validate all embedded JavaScript syntax
