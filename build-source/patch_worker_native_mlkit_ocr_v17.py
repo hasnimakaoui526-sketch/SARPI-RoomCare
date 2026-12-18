@@ -282,3 +282,5 @@ print("PASS: V17 adds Google ML Kit Text Recognition 19.0.2 as native on-device 
 # V17.2 rebuild trigger after lazy fallback and analyzer-boundary correction.
 
 # V17.3: persist the generated HTML through the declared html Path instead of an undefined variable.
+
+# V17.3 rebuild trigger after HTML output-path correction.
