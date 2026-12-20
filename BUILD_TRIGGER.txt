@@ -1,1 +1,2 @@
 SARPI RoomCare rebuild — final HTML closure handling plus JS syntax validation — 2026-12-15
+Build request: SARPI RoomCare 4.8.2 without room plan; preserve rooms data and all other modules.
