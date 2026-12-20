@@ -33,7 +33,7 @@ css=r"""
 #sarpi-bedfinder .bf-room{min-width:0;min-height:0;overflow:hidden;border:1px solid #51432c;border-radius:15px;background:linear-gradient(145deg,#24211b,#13151a 78%);padding:8px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 5px 14px #0005,inset 0 1px #ffffff0a}
 #sarpi-bedfinder .bf-roomtop{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:21px}
 #sarpi-bedfinder .bf-roomno{font-size:12px;font-weight:900;color:#f0d69b;white-space:nowrap}
-#sarpi-bedfinder .bf-map{width:25px;height:25px;flex:none;border:1px solid #766039;border-radius:8px;background:#211d16;color:#edcf8d;font-size:15px;line-height:1}
+#sarpi-bedfinder .bf-open-room{width:25px;height:25px;flex:none;border:1px solid #766039;border-radius:8px;background:#211d16;color:#edcf8d;font-size:15px;line-height:1}
 #sarpi-bedfinder .bf-beds{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;min-height:0;flex:1}
 #sarpi-bedfinder .bf-bed{min-width:0;min-height:0;border:1px solid #396046;border-radius:10px;background:linear-gradient(150deg,#173021,#101b16);color:#a9e5b6;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 #sarpi-bedfinder .bf-bed.occupied{border-color:#70413d;background:linear-gradient(150deg,#3a2221,#1c1416);color:#e6aaa0}
@@ -51,8 +51,7 @@ css=r"""
 #sarpi-bedfinder .bf-pagebtn:disabled{opacity:.25}
 #sarpi-bedfinder .bf-pagecount{min-width:38px;text-align:center;font-size:10px;color:#d8c08d;font-weight:800;direction:ltr}
 #sarpi-bedfinder .bf-totalhint{text-align:left;font-size:9px;color:#9e947f;white-space:nowrap}
-#sarpi-bedfinder .bf-highlight{animation:bfPulse 1s ease-in-out 3}
-#sarpi-bedfinder .bf-highlight rect{stroke:#ffe28e!important;stroke-width:3!important;filter:drop-shadow(0 0 9px #edc76d)}
+
 @keyframes bfPulse{0%,100%{opacity:1}50%{opacity:.38}}
 @media(max-height:680px){#sarpi-bedfinder{padding:8px;gap:6px}#sarpi-bedfinder .bf-stat{padding:4px}#sarpi-bedfinder .bf-stats{height:56px}#sarpi-bedfinder .bf-room{padding:5px}#sarpi-bedfinder .bf-bottom{height:40px}}
 </style>
@@ -81,15 +80,15 @@ const q=$('bf-search').value.trim(),shown=active.filter(r=>!q||String(r.number).
 $('bf-page').textContent=(page+1)+' / '+pages;$('bf-prev').disabled=page===0;$('bf-next').disabled=page>=pages-1;$('bf-totalhint').textContent=shown.length+' غرفة';
 $('bf-room-list').innerHTML=slice.length?slice.map(r=>{const people=Array.isArray(r.people)?r.people:[];let beds='';
 for(let i=0;i<2;i++){const name=String(people[i]||'').trim();beds+='<button class="bf-bed '+(name?'occupied':'')+'" data-bf-bed="'+i+'" data-bf-roomno="'+esc(r.number)+'"><span class="bf-bedicon">▤</span><b>سرير '+(i+1)+'</b><small>'+(name?esc(name):'متاح')+'</small></button>'}
-return '<article class="bf-room"><div class="bf-roomtop"><span class="bf-roomno">غرفة '+esc(r.number)+'</span><button class="bf-map" data-bf-map="'+esc(r.number)+'" aria-label="تحديد الغرفة">⌖</button></div><div class="bf-beds">'+beds+'</div></article>'}).join(''):'<div class="bf-empty"><span>⌕</span>'+(q?'لا توجد غرفة بهذا الرقم':'لا توجد غرف مفتوحة')+'</div>'}
+return '<article class="bf-room"><div class="bf-roomtop"><span class="bf-roomno">غرفة '+esc(r.number)+'</span><button class="bf-open-room" data-bf-open-room="'+esc(r.number)+'" aria-label="فتح ملف الغرفة">⌖</button></div><div class="bf-beds">'+beds+'</div></article>'}).join(''):'<div class="bf-empty"><span>⌕</span>'+(q?'لا توجد غرفة بهذا الرقم':'لا توجد غرف مفتوحة')+'</div>'}
 function show(){panel.classList.add('open');$('bf-search').value='';page=0;render()}
-function locate(number){panel.classList.remove('open');const launch=document.getElementById('sarpi-layout-launch');if(!launch)return;launch.click();const tab=document.querySelector('[data-layout-residence="'+residence+'"]');if(tab)tab.click();setTimeout(()=>{const g=[...document.querySelectorAll('#sl-rooms .sl-room')].find(x=>x.querySelector('text')&&x.querySelector('text').textContent===String(number));if(g){g.classList.add('bf-highlight');g.scrollIntoView({block:'center',behavior:'smooth'});setTimeout(()=>g.classList.remove('bf-highlight'),3300)}else if(typeof hint==='function')hint('الغرفة غير مضافة إلى المخطط بعد.')},180)}
+function openRoomFile(number){const row=getRooms().find(r=>String(r.number)===String(number));if(!row)return;panel.classList.remove('open');if(typeof selectedRoom!=='undefined')selectedRoom=row.id;if(typeof selectedResidence!=='undefined')selectedResidence=residence;if(typeof tab!=='undefined')tab='rooms';if(typeof search!=='undefined')search='';if(typeof render==='function')render()}
 document.addEventListener('click',e=>{if(e.target.closest('#sarpi-bedfinder-launch'))show()});
 $('bf-close').onclick=()=>panel.classList.remove('open');
 panel.querySelectorAll('[data-bf-res]').forEach(b=>b.onclick=()=>{residence=b.dataset.bfRes;page=0;panel.querySelectorAll('[data-bf-res]').forEach(x=>x.classList.toggle('active',x===b));render()});
 $('bf-search').addEventListener('input',()=>{page=0;render()});
 $('bf-prev').onclick=()=>{page=Math.max(0,page-1);render()};$('bf-next').onclick=()=>{page++;render()};
-panel.addEventListener('click',e=>{const m=e.target.closest('[data-bf-map]'),b=e.target.closest('[data-bf-bed]');if(m)locate(m.dataset.bfMap);else if(b)locate(b.dataset.bfRoomno)});
+panel.addEventListener('click',e=>{const o=e.target.closest('[data-bf-open-room]'),b=e.target.closest('[data-bf-bed]');if(o)openRoomFile(o.dataset.bfOpenRoom);else if(b)openRoomFile(b.dataset.bfRoomno)});
 })();
 </script>
 """
