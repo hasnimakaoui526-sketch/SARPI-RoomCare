@@ -518,14 +518,6 @@ jobs:
         shell: bash
         run: python3 build-source/patch_fixed_phone_ui.py
 
-      - name: Add editable residence layout inside SARPI app
-        shell: bash
-        run: python3 build-source/patch_room_layout.py
-
-      - name: Place planner under dedicated room-plan menu with both residences
-        shell: bash
-        run: python3 build-source/patch_layout_menu.py
-
       - name: Add luxury smart bed finder for both residences
         shell: bash
         run: python3 build-source/patch_bed_finder.py
@@ -732,7 +724,7 @@ jobs:
         run: |
           python3 build-source/patch_worker_paddle_ocr_v18.py
 
-      - name: Set release version 4.8.1
+      - name: Set release version 4.8.2
         shell: bash
         run: |
           python3 - <<'PY'
@@ -742,10 +734,10 @@ jobs:
           s=p.read_text(encoding="utf-8")
           if "versionCode 3000" not in s: raise SystemExit("Expected base versionCode 3000 was not found.")
           if "versionName '3.0'" not in s: raise SystemExit("Expected base versionName 3.0 was not found.")
-          s=s.replace("versionCode 3000","versionCode 4009",1)
-          s=s.replace("versionName '3.0'","versionName '4.8.1'",1)
+          s=s.replace("versionCode 3000","versionCode 4010",1)
+          s=s.replace("versionName '3.0'","versionName '4.8.2'",1)
           p.write_text(s,encoding="utf-8")
-          print("PaddleOCR PP-OCRv6 small on-device OCR with ML Kit/Tesseract fallbacks V18 release: versionCode 4009, versionName 4.8.1")
+          print("PaddleOCR PP-OCRv6 small on-device OCR with ML Kit/Tesseract fallbacks V18 release: versionCode 4010, versionName 4.8.2")
           PY
 
       - name: Validate all embedded JavaScript syntax
@@ -773,8 +765,8 @@ jobs:
                       self.current.append(data)
           parser = ScriptParser()
           parser.feed(Path("app/src/main/assets/index.html").read_text(encoding="utf-8"))
-          if len(parser.parts) < 2:
-              raise SystemExit(f"Expected separate app and room-plan scripts; found {len(parser.parts)}.")
+          if len(parser.parts) < 1:
+              raise SystemExit("No inline application scripts were found.")
           for i, source in enumerate(parser.parts):
               if not source.strip():
                   raise SystemExit(f"Inline script {i} is empty.")
@@ -797,12 +789,7 @@ jobs:
             "residence-aware room filtering": "residenceId" in s,
             "room occupancy state": "فارغة" in s and "ممتلئة" in s,
             "separate room details": "تفاصيل الغرفة" in s or "بيانات الغرفة" in s,
-            "dedicated room plan menu": 'id="sarpi-layout-launch"' in s and "مخطط الغرف" in s,
-            "room plan save and edit state": 'id="sl-save-plan"' in s and "saved:isSaved" in s and "isSaved=db.roomLayout.saved===true" in s,
-            "saved room icons open real room details": "showRoomInfo(o)" in s and "r.residenceId===layoutResidence" in s and "فتح ملف الغرفة بالكامل" in s,
-            "saved icons are not draggable": "if(isSaved)return;const g=e.target.closest('.sl-room')" in s,
-            "both residence plan selectors": 'data-layout-residence="res1"' in s and 'data-layout-residence="res2"' in s,
-            "original 20x12 plan and entrance": 'viewBox="0 0 600 360"' in s and 'X=20,Y=20,CW=28,CH=28,COLS=20,ROWS=12' in s and 'x="578" y="267" width="14" height="48"' in s,
+            "room plan fully removed": "sarpi-layout-launch" not in s and "SARPI-IN-APP-ROOM-LAYOUT-V1" not in s and "SARPI-ROOM-PLAN-MENU-V2" not in s,
           }
           for name,ok in checks.items():
             print(("PASS" if ok else "CHECK") + ": " + name)
