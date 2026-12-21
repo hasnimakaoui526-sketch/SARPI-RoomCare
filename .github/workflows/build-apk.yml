@@ -772,6 +772,10 @@ jobs:
           PY
           python3 build-source/patch_interactive_key_cabinet_v21.py
 
+      - name: Integrate Nuqta Arabic OCR 0.8B local Android engine V22
+        shell: bash
+        run: python3 build-source/patch_worker_nuqta_ocr_v22.py
+
       - name: Validate all embedded JavaScript syntax
         shell: bash
         run: |
@@ -895,7 +899,7 @@ jobs:
           echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           yes | "$SDKMANAGER" --licenses || true
-          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.31.6"
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
