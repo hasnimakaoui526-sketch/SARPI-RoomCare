@@ -521,12 +521,12 @@ g = GRADLE.read_text(encoding="utf-8")
 code_match = re.search(r"\bversionCode\s+(\d+)", g)
 if not code_match:
     raise SystemExit("Could not read current Android versionCode.")
-next_code = max(int(code_match.group(1)) + 1, 4016)
+next_code = max(int(code_match.group(1)) + 1, 4017)
 g = g[:code_match.start(1)] + str(next_code) + g[code_match.end(1):]
 name_match = re.search(r"\bversionName\s+['\"]([^'\"]+)['\"]", g)
 if not name_match:
     raise SystemExit("Could not read current Android versionName.")
-g = g[:name_match.start(1)] + "4.8.8" + g[name_match.end(1):]
+g = g[:name_match.start(1)] + "4.8.9" + g[name_match.end(1):]
 GRADLE.write_text(g, encoding="utf-8")
 
 activity = ACTIVITY.read_text(encoding="utf-8")
@@ -550,5 +550,5 @@ nuqta_commit = subprocess.check_output(
 print("PASS: latest Nuqta Arabic OCR 0.89B Android model integrated; first-use download is resumable.")
 print("NUQTA_SOURCE_COMMIT=" + nuqta_commit)
 print("LLAMA_CPP_COMMIT=" + LLAMA_COMMIT)
-print("RELEASE_VERSION=4.8.8")
+print("RELEASE_VERSION=4.8.9")
 print("MODEL_DOWNLOAD_BYTES=764582208")
