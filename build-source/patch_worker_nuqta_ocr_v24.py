@@ -64,7 +64,7 @@ for source, target in copies.items():
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, target)
 
-# The complete model files are downloaded and published by the APK release workflow.
+# The main workflow dispatches a dedicated model mirror before native APK build.
 # ModelStore uses the same permanent release so first-use downloads work on the phone.
 store_path = MAIN_JAVA / "ModelStore.kt"
 store_text = store_path.read_text(encoding="utf-8")
