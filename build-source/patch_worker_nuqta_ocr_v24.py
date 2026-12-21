@@ -64,8 +64,8 @@ for source, target in copies.items():
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, target)
 
-# The complete model files are mirrored into the public SARPI release
-# by a dedicated download workflow; the Android app fetches them from there.
+# The complete model files are downloaded and published by the APK release workflow.
+# ModelStore uses the same permanent release so first-use downloads work on the phone.
 store_path = MAIN_JAVA / "ModelStore.kt"
 store_text = store_path.read_text(encoding="utf-8")
 hf_base = 'private val base = "https://huggingface.co/SalahALHaismawi/Nuqta-Arabic-OCR-0.8B-GGUF/resolve/main/"'
