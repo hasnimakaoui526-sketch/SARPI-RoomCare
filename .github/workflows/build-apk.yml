@@ -5,6 +5,7 @@ on:
     branches: [ main ]
     paths-ignore:
       - '.github/workflows/build-apk.yml'
+      - '.github/workflows/download-nuqta-model.yml'
   workflow_dispatch:
 
 permissions:
