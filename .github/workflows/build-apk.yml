@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 
 jobs:
@@ -906,6 +907,14 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           yes | "$SDKMANAGER" --licenses || true
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.31.6"
+
+      - name: Start independent complete Nuqta model download
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run download-nuqta-model.yml --ref main --repo "$GITHUB_REPOSITORY"
+          echo "Dispatched the independent Nuqta model download workflow."
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
