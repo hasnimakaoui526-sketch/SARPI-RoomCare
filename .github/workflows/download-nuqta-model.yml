@@ -46,13 +46,22 @@ jobs:
           print(f"VERIFIED COMPLETE MODEL PAIR: {total} bytes")
           PY
 
-      - name: Publish complete model pair to SARPI release
+      - name: Publish Nuqta language model
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload sarpi-roomcare-latest \
             model-files/nuqta-ocr-0.8b-Q4_K_M.gguf \
+            --clobber --repo "$GITHUB_REPOSITORY"
+          echo "Nuqta language model uploaded."
+
+      - name: Publish Nuqta vision model
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload sarpi-roomcare-latest \
             model-files/nuqta-ocr-0.8b-mmproj-f16.gguf \
             --clobber --repo "$GITHUB_REPOSITORY"
-          echo "Both complete Nuqta model files published."
+          echo "Nuqta vision model uploaded."
