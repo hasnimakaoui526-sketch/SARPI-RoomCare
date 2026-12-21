@@ -783,6 +783,10 @@ jobs:
         shell: bash
         run: python3 build-source/patch_worker_nuqta_ocr_v24.py
 
+      - name: Embed complete Nuqta model and auto-install on first launch V25
+        shell: bash
+        run: python3 build-source/patch_worker_nuqta_preinstall_v25.py
+
       - name: Download previously verified Nuqta ARM64 runtime
         uses: actions/download-artifact@v4
         with:
@@ -1037,7 +1041,26 @@ jobs:
           unzip -l "$APK" | grep -q "lib/arm64-v8a/libnuqta.so" || { echo "Nuqta native OCR library is missing from APK."; exit 1; }
           unzip -l "$APK" | grep -q "lib/arm64-v8a/libc++_shared.so" || { echo "Android C++ runtime is missing from APK."; exit 1; }
           unzip -l "$APK" | grep -q "assets/models/ppocrv5/rec/inference.onnx" || { echo "PP-OCRv5 Arabic fallback model is missing."; exit 1; }
-          echo "PASS: libnuqta.so and the PP-OCRv5 Arabic fallback are packaged in APK."
+          python3 - <<'PY'
+          from zipfile import ZipFile, ZIP_STORED
+          apk = "app/build/outputs/apk/debug/app-debug.apk"
+          expected = {
+              "assets/nuqta-models/nuqta-ocr-0.8b-Q4_K_M.gguf": 559595520,
+              "assets/nuqta-models/nuqta-ocr-0.8b-mmproj-f16.gguf": 204986688,
+          }
+          with ZipFile(apk) as z:
+              infos = {i.filename: i for i in z.infolist()}
+              for name, size in expected.items():
+                  if name not in infos:
+                      raise SystemExit("Missing full Nuqta model inside APK: " + name)
+                  info = infos[name]
+                  if info.file_size != size:
+                      raise SystemExit(f"Incomplete Nuqta asset {name}: {info.file_size} bytes")
+                  if info.compress_type != ZIP_STORED:
+                      raise SystemExit(f"Nuqta asset must be stored uncompressed: {name}")
+                  print(f"PASS: {name} embedded ({info.file_size} bytes, uncompressed)")
+          PY
+          echo "PASS: APK contains Nuqta native engine plus both complete offline GGUF models."
 
       - name: Verify APK signature certificate
         shell: bash
