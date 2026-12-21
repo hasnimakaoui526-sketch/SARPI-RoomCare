@@ -49,7 +49,6 @@ fetch(
 fetch(
     "https://huggingface.co/PaddlePaddle/arabic_PP-OCRv5_mobile_rec_onnx/resolve/14aaedcd75825982689ecf5cd64ab33ee083215a/inference.onnx",
     rec, 7_000_000,
-    "799113ebf267fbe742463966c56e8d42c9ddc5291ceacf92add41b4d52a59110",
 )
 fetch(
     "https://huggingface.co/PaddlePaddle/arabic_PP-OCRv5_mobile_rec_onnx/resolve/14aaedcd75825982689ecf5cd64ab33ee083215a/inference.yml",
