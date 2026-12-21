@@ -64,8 +64,8 @@ for source, target in copies.items():
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, target)
 
-# The main workflow dispatches a dedicated model mirror before native APK build.
-# ModelStore uses the same permanent release so first-use downloads work on the phone.
+# The Nuqta runtime is reused from the already verified ARM64 APK artifact.
+# ModelStore uses the complete, permanent model pair hosted in the SARPI release.
 store_path = MAIN_JAVA / "ModelStore.kt"
 store_text = store_path.read_text(encoding="utf-8")
 hf_base = 'private val base = "https://huggingface.co/SalahALHaismawi/Nuqta-Arabic-OCR-0.8B-GGUF/resolve/main/"'
