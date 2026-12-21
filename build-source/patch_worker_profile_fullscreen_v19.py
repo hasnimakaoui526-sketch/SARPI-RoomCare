@@ -32,8 +32,8 @@ if s.count(old_preview) != 1:
     raise SystemExit("Room-card worker-name anchor missing.")
 s = s.replace(old_preview, new_preview, 1)
 
-old_name = '<div class="sp-name">\\'+esc(w.name||\\'عامل دون اسم\\')+\\'</div>'
-new_name = '<button type="button" class="sp-name sp-profile-name" data-sp-profile-id="\\'+esc(w.id)+\\'">\\'+esc(w.name||\\'عامل دون اسم\\')+\\'</button>'
+old_name = '<div class="sp-name">\'+esc(w.name||\'عامل دون اسم\')+\'</div>'
+new_name = '<button type="button" class="sp-name sp-profile-name" data-sp-profile-id="\'+esc(w.id)+\'">\'+esc(w.name||\'عامل دون اسم\')+\'</button>'
 if s.count(old_name) != 1:
     raise SystemExit("Worker-directory name anchor missing.")
 s = s.replace(old_name, new_name, 1)
