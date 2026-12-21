@@ -958,6 +958,43 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Download and publish complete Nuqta model pair
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p model-files
+          BASE="https://huggingface.co/SalahALHaismawi/Nuqta-Arabic-OCR-0.8B-GGUF/resolve/main"
+          curl -fL --retry 8 --retry-all-errors --retry-delay 3 --connect-timeout 30 --max-time 14400 \
+            "$BASE/nuqta-ocr-0.8b-Q4_K_M.gguf" \
+            -o model-files/nuqta-ocr-0.8b-Q4_K_M.gguf
+          curl -fL --retry 8 --retry-all-errors --retry-delay 3 --connect-timeout 30 --max-time 14400 \
+            "$BASE/nuqta-ocr-0.8b-mmproj-f16.gguf" \
+            -o model-files/nuqta-ocr-0.8b-mmproj-f16.gguf
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          expected = {
+              "nuqta-ocr-0.8b-Q4_K_M.gguf": 559_595_520,
+              "nuqta-ocr-0.8b-mmproj-f16.gguf": 204_986_688,
+          }
+          total = 0
+          for name, size in expected.items():
+              path = Path("model-files") / name
+              actual = path.stat().st_size
+              if abs(actual - size) >= 65_536:
+                  raise SystemExit(f"Incomplete Nuqta model: {name} ({actual} bytes)")
+              print(f"VERIFIED {name}: {actual} bytes SHA256={hashlib.sha256(path.read_bytes()).hexdigest()}")
+              total += actual
+          print(f"VERIFIED COMPLETE NÚQTA MODEL PAIR: {total} bytes")
+          PY
+          gh release upload sarpi-roomcare-latest \
+            model-files/nuqta-ocr-0.8b-Q4_K_M.gguf \
+            model-files/nuqta-ocr-0.8b-mmproj-f16.gguf \
+            --clobber --repo "$GITHUB_REPOSITORY"
+          echo "Both complete Nuqta model files published to the SARPI release."
+
       - name: Prepare permanent worker download
         shell: bash
         run: cp app/build/outputs/apk/debug/app-debug.apk SARPI-RoomCare.apk
