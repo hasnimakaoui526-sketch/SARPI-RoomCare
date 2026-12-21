@@ -36,7 +36,8 @@ def fetch(url, destination, minimum, expected_sha256=None):
     print("MODEL " + str(destination) + " bytes=" + str(destination.stat().st_size) + " sha256=" + digest)
 
 # Official PaddlePaddle PP-OCRv5 mobile detector and Arabic recognizer ONNX exports.
-# The Arabic recognizer dictionary also includes Latin letters and French diacritics.
+# The Arabic recognizer dictionary includes Arabic, Latin letters, and French diacritics.
+# No second Latin recognition model is loaded, keeping runtime memory and inference lean.
 det = V5_ROOT / "det/inference.onnx"
 rec = V5_ROOT / "rec/inference.onnx"
 rec_config = V5_ROOT / "rec/inference.yml"
