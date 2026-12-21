@@ -535,7 +535,7 @@ for label, okay in checks:
 nuqta_commit = subprocess.check_output(
     ["git", "-C", str(nuqta_repo), "rev-parse", "HEAD"], text=True
 ).strip()
-print("PASS: Nuqta 0.8B local OCR integrated; first-use model download is user-approved and resumable.")
+print("PASS: latest Nuqta Arabic OCR 0.89B Android model integrated; first-use download is resumable.")
 print("NUQTA_SOURCE_COMMIT=" + nuqta_commit)
 print("LLAMA_CPP_COMMIT=" + LLAMA_COMMIT)
 print("RELEASE_VERSION=4.8.8")
