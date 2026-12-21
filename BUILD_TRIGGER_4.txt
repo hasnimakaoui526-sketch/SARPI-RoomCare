@@ -3,3 +3,4 @@ Trigger APK build after aligning Java and Kotlin JVM targets to 17.
 OCR V5 build trigger: 2026-12-17 advanced consensus scanner release 3.4.
 V21 interactive key cabinet build trigger: 2026-12-21
 V21 key cabinet validation retry: 2026-12-21 15:26
+V21 HTML persistence fix trigger: 2026-12-21 15:28
