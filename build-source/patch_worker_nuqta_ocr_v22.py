@@ -432,21 +432,18 @@ if js_anchor not in html:
     raise SystemExit("V18 Paddle OCR JavaScript insertion point missing.")
 html = html.replace(js_anchor, js_bridge + "\n" + js_anchor, 1)
 
-old_stage = """  const results=[];
-   const paddleText=await sarpiRunPaddleCardOcr(full);
-   if(paddleText)results.push({raw:paddleText,confidence:98,engine:'PaddleOCR PP-OCRv6 small'});
-   let merged=consensus(results);
-   if(!merged.givenNames||!merged.surname){
-    const focusedPaddleText=await sarpiRunPaddleCardOcr(textRegion);
-    if(focusedPaddleText)results.push({raw:focusedPaddleText,confidence:98,engine:'PaddleOCR PP-OCRv6 focused crop'});
-    merged=consensus(results);
-   }
-   if(!merged.givenNames||!merged.surname||!merged.nationalId){
-    const nativeText=await sarpiRunNativeCardOcr(card);
-    if(nativeText)results.push({raw:nativeText,confidence:96,engine:'ML Kit 19.0.2 fallback'});
-    merged=consensus(results);
-   }
-   const needFallback=!merged.givenNames||!merged.surname||!merged.nationalId;"""
+# Replace the current OCR engine stage by its stable boundaries. V18 has
+# changed formatting between builds, so do not depend on an exact multi-line
+# text match. Keep the current result-selection/fallback code after the gate.
+analyzer_at = html.find("window.sarpiAnalyzeWorkerCard=async function")
+results_at = html.find("const results=[];", analyzer_at)
+fallback_at = html.find("const needFallback=", results_at)
+if analyzer_at < 0 or results_at < analyzer_at or fallback_at < results_at:
+    raise SystemExit("Could not locate current OCR pipeline boundaries.")
+stage_start = html.rfind("\n", 0, results_at) + 1
+fallback_end = html.find(";", fallback_at) + 1
+if fallback_end <= fallback_at:
+    raise SystemExit("Current OCR fallback gate is incomplete.")
 new_stage = """  const results=[];
    const nuqtaText=await sarpiRunNuqtaCardOcr(full);
    if(nuqtaText)results.push({raw:nuqtaText,confidence:99,engine:'Nuqta Arabic OCR 0.8B local'});
@@ -470,9 +467,7 @@ new_stage = """  const results=[];
     merged=consensus(results);
    }
    const needFallback=!merged.givenNames||!merged.surname||!merged.nationalId||!merged.cardNumber;"""
-if old_stage not in html:
-    raise SystemExit("V18 scanner OCR stage anchor missing.")
-html = html.replace(old_stage, new_stage, 1)
+html = html[:stage_start] + new_stage + html[fallback_end:]
 
 html = html.replace(
     "/* SARPI-WORKER-PADDLE-OCR-V6-SMALL-V18 */",
