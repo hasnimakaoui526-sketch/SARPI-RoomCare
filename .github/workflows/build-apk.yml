@@ -772,9 +772,9 @@ jobs:
           PY
           python3 build-source/patch_interactive_key_cabinet_v21.py
 
-      - name: Integrate Nuqta Arabic OCR 0.8B local Android engine V22
+      - name: Integrate PP-OCRv5 Arabic Mobile local on-device scanner V23
         shell: bash
-        run: python3 build-source/patch_worker_nuqta_ocr_v22.py
+        run: python3 build-source/patch_worker_ppocrv5_arabic_v23.py
 
       - name: Validate all embedded JavaScript syntax
         shell: bash
