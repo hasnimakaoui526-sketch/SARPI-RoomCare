@@ -64,6 +64,17 @@ for source, target in copies.items():
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, target)
 
+# The complete model files are mirrored into the public SARPI release
+# by a dedicated download workflow; the Android app fetches them from there.
+store_path = MAIN_JAVA / "ModelStore.kt"
+store_text = store_path.read_text(encoding="utf-8")
+hf_base = 'private val base = "https://huggingface.co/SalahALHaismawi/Nuqta-Arabic-OCR-0.8B-GGUF/resolve/main/"'
+release_base = 'private val base = "https://github.com/hasnimakaoui526-sketch/SARPI-RoomCare/releases/download/sarpi-roomcare-latest/"'
+if store_text.count(hf_base) != 1:
+    raise SystemExit("Nuqta model download URL changed unexpectedly.")
+store_text = store_text.replace(hf_base, release_base, 1)
+store_path.write_text(store_text, encoding="utf-8")
+
 # Add a native unload method so model weights are freed after each scan.
 engine_path = MAIN_JAVA / "Engine.kt"
 engine = engine_path.read_text(encoding="utf-8")
@@ -524,6 +535,7 @@ checks = [
     ("Native unload exported", "Java_ai_nuqta_ocr_Engine_nativeUnload" in jni_path.read_text(encoding="utf-8")),
     ("Nuqta native core copied", (NUQTA_CORE / "nuqta_core.cpp").is_file()),
     ("ModelStore copied", (MAIN_JAVA / "ModelStore.kt").is_file()),
+    ("ModelStore downloads from SARPI release", "releases/download/sarpi-roomcare-latest/" in (MAIN_JAVA / "ModelStore.kt").read_text(encoding="utf-8")),
     ("CMake source present", (MAIN_CPP / "CMakeLists.txt").is_file()),
     ("arm64 only configured", "abiFilters 'arm64-v8a'" in GRADLE.read_text(encoding="utf-8")),
 ]
