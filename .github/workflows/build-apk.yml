@@ -758,6 +758,18 @@ jobs:
           Path("/tmp/patch_interactive_key_cabinet_v21.py.gz").write_bytes(base64.b64decode(payload))
           PY
           gzip -dc /tmp/patch_interactive_key_cabinet_v21.py.gz > build-source/patch_interactive_key_cabinet_v21.py
+          # Ensure the patch writes the modified HTML asset before the build.
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("build-source/patch_interactive_key_cabinet_v21.py")
+          s=p.read_text(encoding="utf-8")
+          anchor="# Keep release identity compatible with the current v4.8.4 installation.\\n"
+          write='html.write_text(s, encoding="utf-8")\\n\\n'
+          if "html.write_text(s, encoding=" not in s:
+              if s.count(anchor)!=1: raise SystemExit("Cannot locate key cabinet patch save anchor")
+              s=s.replace(anchor, "html.write_text(s, encoding=\\"utf-8\\")\\n\\n"+anchor, 1)
+              p.write_text(s, encoding="utf-8")
+          PY
           python3 build-source/patch_interactive_key_cabinet_v21.py
 
       - name: Validate all embedded JavaScript syntax
