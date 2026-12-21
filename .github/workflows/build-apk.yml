@@ -728,7 +728,11 @@ jobs:
         shell: bash
         run: python3 build-source/patch_worker_profile_fullscreen_v19.py
 
-      - name: Set release version 4.8.3
+      - name: Remove dashboard and tools section V20
+        shell: bash
+        run: python3 build-source/patch_remove_dashboard_tools_v20.py
+
+      - name: Set release version 4.8.4
         shell: bash
         run: |
           python3 - <<'PY'
@@ -738,10 +742,10 @@ jobs:
           s=p.read_text(encoding="utf-8")
           if "versionCode 3000" not in s: raise SystemExit("Expected base versionCode 3000 was not found.")
           if "versionName '3.0'" not in s: raise SystemExit("Expected base versionName 3.0 was not found.")
-          s=s.replace("versionCode 3000","versionCode 4011",1)
-          s=s.replace("versionName '3.0'","versionName '4.8.3'",1)
+          s=s.replace("versionCode 3000","versionCode 4012",1)
+          s=s.replace("versionName '3.0'","versionName '4.8.4'",1)
           p.write_text(s,encoding="utf-8")
-          print("PaddleOCR PP-OCRv6 small on-device OCR with ML Kit/Tesseract fallbacks V18 release: versionCode 4011, versionName 4.8.3")
+          print("PaddleOCR PP-OCRv6 small on-device OCR with ML Kit/Tesseract fallbacks V18 release: versionCode 4012, versionName 4.8.4")
           PY
 
       - name: Validate all embedded JavaScript syntax
@@ -795,6 +799,7 @@ jobs:
             "separate room details": "تفاصيل الغرفة" in s or "بيانات الغرفة" in s,
             "room plan fully removed": "sarpi-layout-launch" not in s and "SARPI-IN-APP-ROOM-LAYOUT-V1" not in s and "SARPI-ROOM-PLAN-MENU-V2" not in s,
             "no standalone worker-files dashboard icon": 'id="sarpi-worker-profiles-launch"' not in s,
+            "dashboard and tools removed": "لوحة المؤشرات والأدوات" not in s and "مركز الأدوات" not in s and "function advancedPage()" not in s,
             "worker names open a full-screen profile": 'data-sp-worker-name="${esc(name)}"' in s and 'id="sarpi-worker-profile-detail"' in s,
             "room summary worker names are clickable": "room-worker-name" in s,
             "worker file contains personal and card details": "رقم التعريف الوطني" in s and "رقم البطاقة المهنية" in s and "photoDataUrl" in s,
