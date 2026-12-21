@@ -783,6 +783,98 @@ jobs:
         shell: bash
         run: python3 build-source/patch_worker_nuqta_ocr_v24.py
 
+      - name: Download previously verified Nuqta ARM64 runtime
+        uses: actions/download-artifact@v4
+        with:
+          name: SARPI-RoomCare-APK
+          path: /tmp/sarpi-verified-native
+          repository: ${{ github.repository }}
+          run-id: '50884737701'
+          github-token: ${{ github.token }}
+
+      - name: Package verified Nuqta ARM64 runtime without recompiling C++
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="/tmp/sarpi-verified-native/app-debug.apk"
+          test -s "$APK"
+          mkdir -p /tmp/sarpi-native-extract app/src/main/jniLibs/arm64-v8a
+          unzip -oq "$APK" 'lib/arm64-v8a/*' -d /tmp/sarpi-native-extract
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import shutil
+          src = Path("/tmp/sarpi-native-extract/lib/arm64-v8a")
+          dst = Path("app/src/main/jniLibs/arm64-v8a")
+          if not src.is_dir():
+              raise SystemExit("Verified native runtime archive has no arm64 libraries.")
+          wanted = re.compile(r"lib(?:nuqta|llama|mtmd|ggml.*|omp|c\+\+_shared)\.so$")
+          copied = []
+          for p in sorted(src.glob("*.so")):
+              if wanted.fullmatch(p.name):
+                  shutil.copy2(p, dst / p.name)
+                  copied.append(p.name)
+          required = {
+              "libnuqta.so", "libllama.so", "libmtmd.so",
+              "libggml.so", "libggml-base.so", "libomp.so",
+              "libc++_shared.so"
+          }
+          missing = sorted(required - set(copied))
+          if missing:
+              raise SystemExit("Missing prebuilt Nuqta runtime libraries: " + ", ".join(missing))
+          print("PASS: reused " + str(len(copied)) + " verified Nuqta ARM64 native libraries.")
+          for name in copied:
+              print("RUNTIME " + name + " " + str((dst / name).stat().st_size) + " bytes")
+
+          p = Path("app/build.gradle")
+          gradle = p.read_text(encoding="utf-8")
+          def remove_blocks(source, name):
+              pattern = re.compile(r"\\b" + re.escape(name) + r"\\s*\\{")
+              while True:
+                  m = pattern.search(source)
+                  if not m:
+                      return source
+                  start = m.start()
+                  open_at = source.find("{", m.start())
+                  depth = 0
+                  quote = None
+                  escaped = False
+                  end = None
+                  for i in range(open_at, len(source)):
+                      ch = source[i]
+                      if quote:
+                          if escaped:
+                              escaped = False
+                          elif ch == chr(92):
+                              escaped = True
+                          elif ch == quote:
+                              quote = None
+                          continue
+                      if ch in ("'", '"'):
+                          quote = ch
+                      elif ch == "{":
+                          depth += 1
+                      elif ch == "}":
+                          depth -= 1
+                          if depth == 0:
+                              end = i + 1
+                              break
+                  if end is None:
+                      raise SystemExit("Unbalanced Gradle block: " + name)
+                  source = source[:start] + source[end:]
+          gradle = remove_blocks(gradle, "externalNativeBuild")
+          gradle = "\\n".join(
+              line for line in gradle.splitlines()
+              if not line.strip().startswith("ndkVersion ")
+          ) + "\\n"
+          if "externalNativeBuild" in gradle or "ndkVersion" in gradle:
+              raise SystemExit("Native compilation configuration was not removed.")
+          if "abiFilters 'arm64-v8a'" not in gradle:
+              raise SystemExit("ARM64 ABI configuration is missing.")
+          p.write_text(gradle, encoding="utf-8")
+          print("PASS: APK will package the previously verified native runtime without rebuilding C++.")
+          PY
+
       - name: Validate all embedded JavaScript syntax
         shell: bash
         run: |
@@ -906,15 +998,7 @@ jobs:
           echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           yes | "$SDKMANAGER" --licenses || true
-          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.31.6"
-
-      - name: Start independent complete Nuqta model download
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh workflow run download-nuqta-model.yml --ref main --repo "$GITHUB_REPOSITORY"
-          echo "Dispatched the independent Nuqta model download workflow."
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
@@ -967,43 +1051,6 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
-
-      - name: Download and publish complete Nuqta model pair
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          mkdir -p model-files
-          BASE="https://huggingface.co/SalahALHaismawi/Nuqta-Arabic-OCR-0.8B-GGUF/resolve/main"
-          curl -fL --retry 8 --retry-all-errors --retry-delay 3 --connect-timeout 30 --max-time 14400 \
-            "$BASE/nuqta-ocr-0.8b-Q4_K_M.gguf" \
-            -o model-files/nuqta-ocr-0.8b-Q4_K_M.gguf
-          curl -fL --retry 8 --retry-all-errors --retry-delay 3 --connect-timeout 30 --max-time 14400 \
-            "$BASE/nuqta-ocr-0.8b-mmproj-f16.gguf" \
-            -o model-files/nuqta-ocr-0.8b-mmproj-f16.gguf
-          python3 - <<'PY'
-          from pathlib import Path
-          import hashlib
-          expected = {
-              "nuqta-ocr-0.8b-Q4_K_M.gguf": 559_595_520,
-              "nuqta-ocr-0.8b-mmproj-f16.gguf": 204_986_688,
-          }
-          total = 0
-          for name, size in expected.items():
-              path = Path("model-files") / name
-              actual = path.stat().st_size
-              if abs(actual - size) >= 65_536:
-                  raise SystemExit(f"Incomplete Nuqta model: {name} ({actual} bytes)")
-              print(f"VERIFIED {name}: {actual} bytes SHA256={hashlib.sha256(path.read_bytes()).hexdigest()}")
-              total += actual
-          print(f"VERIFIED COMPLETE NÚQTA MODEL PAIR: {total} bytes")
-          PY
-          gh release upload sarpi-roomcare-latest \
-            model-files/nuqta-ocr-0.8b-Q4_K_M.gguf \
-            model-files/nuqta-ocr-0.8b-mmproj-f16.gguf \
-            --clobber --repo "$GITHUB_REPOSITORY"
-          echo "Both complete Nuqta model files published to the SARPI release."
 
       - name: Prepare permanent worker download
         shell: bash
