@@ -1,4 +1,5 @@
 name: Download and publish Nuqta OCR model files
+# Triggered by an explicit repository update to fetch both model components.
 
 on:
   push:
