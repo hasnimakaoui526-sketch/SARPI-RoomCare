@@ -4,8 +4,6 @@ name: Download and publish Nuqta OCR model files
 on:
   push:
     branches: [ main ]
-    paths:
-      - '.github/workflows/download-nuqta-model.yml'
   workflow_dispatch:
 
 permissions:
