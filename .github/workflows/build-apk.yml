@@ -776,6 +776,10 @@ jobs:
         shell: bash
         run: python3 build-source/patch_worker_ppocrv5_arabic_v23.py
 
+      - name: Integrate latest Nuqta Arabic OCR 0.89B native Android engine V24
+        shell: bash
+        run: python3 build-source/patch_worker_nuqta_ocr_v24.py
+
       - name: Validate all embedded JavaScript syntax
         shell: bash
         run: |
@@ -899,7 +903,7 @@ jobs:
           echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           yes | "$SDKMANAGER" --licenses || true
-          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.31.6"
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
@@ -929,6 +933,16 @@ jobs:
 
       - name: Build debug APK
         run: gradle :app:assembleDebug --stacktrace
+
+      - name: Verify Nuqta native engine is packaged in APK
+        shell: bash
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -l "$APK" | grep -q "lib/arm64-v8a/libnuqta.so" || { echo "Nuqta native OCR library is missing from APK."; exit 1; }
+          unzip -l "$APK" | grep -q "lib/arm64-v8a/libc++_shared.so" || { echo "Android C++ runtime is missing from APK."; exit 1; }
+          unzip -l "$APK" | grep -q "assets/models/ppocrv5/rec/inference.onnx" || { echo "PP-OCRv5 Arabic fallback model is missing."; exit 1; }
+          echo "PASS: libnuqta.so and the PP-OCRv5 Arabic fallback are packaged in APK."
 
       - name: Verify APK signature certificate
         shell: bash
