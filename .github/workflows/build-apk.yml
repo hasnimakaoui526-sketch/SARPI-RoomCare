@@ -787,6 +787,10 @@ jobs:
         shell: bash
         run: python3 build-source/patch_worker_nuqta_preinstall_v25.py
 
+      - name: Fix Unicode name extraction and fast local card scan V26
+        shell: bash
+        run: python3 build-source/patch_worker_fast_multilingual_v26.py
+
       - name: Download previously verified Nuqta ARM64 runtime
         uses: actions/download-artifact@v4
         with:
