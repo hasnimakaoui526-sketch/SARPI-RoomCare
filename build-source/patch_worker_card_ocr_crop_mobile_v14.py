@@ -565,9 +565,29 @@ listener_new = listener_end + """
   if(candidate){candidate=null;$('nw-bed-preview').style.display='none';$('nw-assign').style.display='';
    $('nw-assign').textContent='عرض السرير المتاح';$('nw-message').textContent='تغيرت بيانات العامل. اعرض السرير من جديد.'}
  }));"""
-if listener_end not in s:
-    raise SystemExit("Exact worker-name invalidation listener missing")
-s=s.replace(listener_end,listener_new,1)
+if listener_end in s:
+    s=s.replace(listener_end,listener_new,1)
+else:
+    # Earlier source variants use a differently formatted name listener.
+    # Preserve it and add invalidation for the additional editable fields.
+    extra_listener = """
+ ['nw-birth','nw-id-number','nw-card-number'].forEach(id=>{
+  const field=document.getElementById(id);
+  if(field)field.addEventListener('input',()=>{
+   if(candidate){candidate=null;$('nw-bed-preview').style.display='none';$('nw-assign').style.display='';
+    $('nw-assign').textContent='عرض السرير المتاح';$('nw-message').textContent='تغيرت بيانات العامل. اعرض السرير من جديد.'}
+  });
+ });
+"""
+    marker_at = "/* " + MARKER + " */"
+    # Insert immediately before the V14 marker is added below, using the
+    # stable worker-form script area rather than a brittle minified listener.
+    script_tail = "p.write_text(s,encoding='utf-8')"
+    if script_tail not in s:
+        script_tail = "p.write_text(s, encoding='utf-8')"
+    if script_tail not in s:
+        raise SystemExit("Could not locate V14 script write point")
+    s=s.replace(script_tail, "s=s.replace('/* SARPI-WORKER-CARD-AUTO-REGISTRATION-V12 */', '/* SARPI-WORKER-CARD-AUTO-REGISTRATION-V12 */\\n'+"+JSON.stringify(extra_listener)+",1)\n"+script_tail,1)
 
 # Clear the extra number field when changing residences or opening the form,
 # and never register a guessed value from a previous card.
