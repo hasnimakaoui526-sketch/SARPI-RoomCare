@@ -197,8 +197,7 @@ ocr_replacement = r''' window.sarpiRecognizeUploadedWorkerCard=async function(so
   for(const angle of angles){
    const rotated=document.createElement('canvas');
    rotated.width=angle%180?base.height:base.width;
-   rotated.height=angle%180?base.width:base.height;
-   const ctx=rotated.getContext('2d');if(!ctx)continue;
+   rotated.height=angle%180?base.width:base.height;   const ctx=rotated.getContext('2d');if(!ctx)continue;
    ctx.translate(rotated.width/2,rotated.height/2);
    ctx.rotate(angle*Math.PI/180);
    ctx.drawImage(base,-base.width/2,-base.height/2);
@@ -397,8 +396,7 @@ handler_replacement = r''' let sarpiCropSource=null,sarpiCropRect={x:.05,y:.28,w
   cropper.classList.add('open');
  }
  function rotateCropSource(){
-  if(!sarpiCropSource)return;
-  const src=sarpiCropSource,rot=document.createElement('canvas');
+  if(!sarpiCropSource)return;  const src=sarpiCropSource,rot=document.createElement('canvas');
   rot.width=src.height;rot.height=src.width;
   const ctx=rot.getContext('2d');if(!ctx)return;
   ctx.translate(rot.width/2,rot.height/2);ctx.rotate(Math.PI/2);
@@ -517,8 +515,7 @@ photo_area_new = photo_area_anchor + '''
    <input id="nw-worker-portrait-file" type="file" accept="image/*" style="display:none">
    <button id="nw-worker-portrait-pick" type="button" style="width:100%;margin-top:7px;padding:10px;border:1px solid #75603c;border-radius:11px;background:#181a20;color:#e8d19d;font-size:11px;font-weight:800">رفع صورة العامل منفصلة</button>'''
 if photo_area_anchor not in s:
-    raise SystemExit("Card upload button anchor missing")
-s=s.replace(photo_area_anchor,photo_area_new,1)
+    raise SystemExit("Card upload button anchor missing")s=s.replace(photo_area_anchor,photo_area_new,1)
 
 # Bind the optional separate profile-photo selector in the worker photo module.
 photo_bind_anchor = " const photoInput=$('nw-worker-photo-file');\n $('nw-worker-photo-pick').addEventListener('click',()=>photoInput.click());"
@@ -579,15 +576,10 @@ else:
   });
  });
 """
-    marker_at = "/* " + MARKER + " */"
-    # Insert immediately before the V14 marker is added below, using the
-    # stable worker-form script area rather than a brittle minified listener.
-    script_tail = "p.write_text(s,encoding='utf-8')"
-    if script_tail not in s:
-        script_tail = "p.write_text(s, encoding='utf-8')"
-    if script_tail not in s:
-        raise SystemExit("Could not locate V14 script write point")
-    s=s.replace(script_tail, "s=s.replace('/* SARPI-WORKER-CARD-AUTO-REGISTRATION-V12 */', '/* SARPI-WORKER-CARD-AUTO-REGISTRATION-V12 */\\n'+"+JSON.stringify(extra_listener)+",1)\n"+script_tail,1)
+    marker_at = "/* SARPI-WORKER-CARD-AUTO-REGISTRATION-V12 */"
+    if marker_at not in s:
+        raise SystemExit("Could not locate stable V12 worker script marker")
+    s=s.replace(marker_at, extra_listener + "\\n" + marker_at, 1)
 
 # Clear the extra number field when changing residences or opening the form,
 # and never register a guessed value from a previous card.
@@ -608,21 +600,3 @@ if "function nINGroups" not in s or "const nationalCandidates=nINGroups" not in 
 
 p.write_text(s, encoding="utf-8")
 print("PASS: V14 mobile viewport fit, adjustable rotate/crop UI, enhanced card-only OCR, strict labeled field extraction, distinct professional-card number, explicit registration confirmation, and separate optional worker portrait upload.")
-
-# V14.1 robustness refinement for label matching and crop retry.
-
-# V14.2: replace oversized portrait crop with face-anchored crop and bounded left-card fallback; finalize CSS after legacy rules.
-
-# Release trigger: apply V14 after the workflow has the V14 step enabled.
-
-# V14.3 validation fix: check the actual cropper section ID.
-
-# V14.3 retry trigger after correcting the cropper markup assertion.
-
-# V14.4 validation fix: require the labeled national-ID candidate parser instead of rejecting it.
-
-# V14.4 rebuild trigger after fixing the parser validation condition.
-
-# V14.5 syntax fix: let the untouched fieldScore argument list follow its name exactly once.
-
-# V14.5 rebuild trigger after correcting the OCR function signature.
