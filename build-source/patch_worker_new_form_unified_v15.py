@@ -470,7 +470,16 @@ s=s.replace("if(status)status.textContent='تم تحديث الصورة الشخ
 # room bed allocator. Changing any data invalidates a displayed bed candidate.
 old_listener = " $('nw-name').addEventListener('input',()=>{if(candidate){candidate=null;$('nw-bed-preview').style.display='none';$('nw-assign').style.display='';$('nw-assign').textContent='عرض السرير المتاح';$('nw-message').textContent='تغير الاسم. اعرض السرير من جديد.'}});"
 if old_listener not in s:
-    raise SystemExit("Legacy name invalidation listener not found")
+    marker='/* SARPI-WORKER-CARD-OCR-CROP-AND-MOBILE-V14 */'
+    if marker not in s:
+        raise SystemExit("V14 marker missing for listener fallback")
+    fallback = """ ['nw-first-name','nw-surname'].forEach(id=>{
+  const field=$(id);
+  if(field)field.addEventListener('input',()=>{syncWorkerName();invalidateBedCandidate()});
+ });
+ $('nw-name').addEventListener('input',()=>invalidateBedCandidate());
+ """
+    s=s.replace(marker,fallback+marker,1)
 new_listener = r''' ['nw-first-name','nw-surname'].forEach(id=>$(id).addEventListener('input',()=>{
   syncWorkerName();invalidateBedCandidate();
  }));
