@@ -515,7 +515,8 @@ photo_area_new = photo_area_anchor + '''
    <input id="nw-worker-portrait-file" type="file" accept="image/*" style="display:none">
    <button id="nw-worker-portrait-pick" type="button" style="width:100%;margin-top:7px;padding:10px;border:1px solid #75603c;border-radius:11px;background:#181a20;color:#e8d19d;font-size:11px;font-weight:800">رفع صورة العامل منفصلة</button>'''
 if photo_area_anchor not in s:
-    raise SystemExit("Card upload button anchor missing")s=s.replace(photo_area_anchor,photo_area_new,1)
+    raise SystemExit("Card upload button anchor missing")
+s=s.replace(photo_area_anchor,photo_area_new,1)
 
 # Bind the optional separate profile-photo selector in the worker photo module.
 photo_bind_anchor = " const photoInput=$('nw-worker-photo-file');\n $('nw-worker-photo-pick').addEventListener('click',()=>photoInput.click());"
