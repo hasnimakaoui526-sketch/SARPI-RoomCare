@@ -580,7 +580,7 @@ else:
     marker_at = "/* SARPI-WORKER-CARD-AUTO-REGISTRATION-V12 */"
     if marker_at not in s:
         raise SystemExit("Could not locate stable V12 worker script marker")
-    s=s.replace(marker_at, extra_listener + "\\n" + marker_at, 1)
+    s=s.replace(marker_at, extra_listener + "\n" + marker_at, 1)
 
 # Clear the extra number field when changing residences or opening the form,
 # and never register a guessed value from a previous card.
