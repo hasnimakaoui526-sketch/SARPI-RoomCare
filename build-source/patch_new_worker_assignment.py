@@ -50,7 +50,7 @@ feature=r"""
   <label class="nw-label" for="nw-name">اسم العامل</label>
   <input id="nw-name" class="nw-name" type="text" maxlength="90" autocomplete="name" placeholder="اكتب الاسم الكامل للعامل">
   <div id="nw-bed-preview" style="display:none;margin-top:17px;padding:16px;border:1px solid #b99758;border-radius:16px;background:linear-gradient(145deg,#292116,#11151a);text-align:center"></div>
-  <button type="button" class="nw-submit" id="nw-assign">عرض السرير المتاح</button>
+  <button type="button" class="nw-submit" id="nw-assign">عرض الغرف ذات الأسرة المتاحة</button>
   <div class="nw-message" id="nw-message">سيبحث داخل الإقامة التي اخترتها فقط، ولن يسكن العامل دون تأكيدك.</div>
  </div>
 </section>
@@ -62,11 +62,11 @@ feature=r"""
  const $=id=>document.getElementById(id);
  const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  function close(){panel.classList.remove('open')}
- function open(){panel.classList.add('open');candidate=null;$('nw-name').value='';$('nw-bed-preview').style.display='none';$('nw-assign').textContent='عرض السرير المتاح';$('nw-message').textContent='سيبحث داخل الإقامة التي اخترتها فقط، ولن يسكن العامل دون تأكيدك.';$('nw-name').focus()}
+ function open(){panel.classList.add('open');candidate=null;$('nw-name').value='';$('nw-bed-preview').style.display='none';$('nw-assign').textContent='عرض الغرف ذات الأسرة المتاحة';$('nw-message').textContent='سيبحث داخل الإقامة التي اخترتها فقط، ولن يسكن العامل دون تأكيدك.';$('nw-name').focus()}
  document.addEventListener('click',e=>{if(e.target.closest('#sarpi-new-worker-launch'))open()});
  $('nw-close').addEventListener('click',close);
- panel.querySelectorAll('[data-nw-res]').forEach(b=>b.addEventListener('click',()=>{residence=b.dataset.nwRes;candidate=null;$('nw-bed-preview').style.display='none';$('nw-assign').style.display='';$('nw-assign').textContent='عرض السرير المتاح';panel.querySelectorAll('[data-nw-res]').forEach(x=>x.classList.toggle('active',x===b));$('nw-message').textContent='تم اختيار '+(residence==='res1'?'الإقامة الأولى':'الإقامة الثانية')+'.'}));
- $('nw-name').addEventListener('input',()=>{if(candidate){candidate=null;$('nw-bed-preview').style.display='none';$('nw-assign').style.display='';$('nw-assign').textContent='عرض السرير المتاح';$('nw-message').textContent='تغير الاسم. اعرض السرير من جديد.'}});
+ panel.querySelectorAll('[data-nw-res]').forEach(b=>b.addEventListener('click',()=>{residence=b.dataset.nwRes;candidate=null;$('nw-bed-preview').style.display='none';$('nw-assign').style.display='';$('nw-assign').textContent='عرض الغرف ذات الأسرة المتاحة';panel.querySelectorAll('[data-nw-res]').forEach(x=>x.classList.toggle('active',x===b));$('nw-message').textContent='تم اختيار '+(residence==='res1'?'الإقامة الأولى':'الإقامة الثانية')+'.'}));
+ $('nw-name').addEventListener('input',()=>{if(candidate){candidate=null;$('nw-bed-preview').style.display='none';$('nw-assign').style.display='';$('nw-assign').textContent='عرض الغرف ذات الأسرة المتاحة';$('nw-message').textContent='تغير الاسم. اعرض السرير من جديد.'}});
  $('nw-assign').addEventListener('click',async()=>{
   if(busy)return;
   const name=$('nw-name').value.trim();
@@ -74,17 +74,46 @@ feature=r"""
   if(!candidate){
    if(!Array.isArray(db.rooms)){$('nw-message').textContent='تعذر قراءة بيانات الغرف.';return}
    const rooms=db.rooms.filter(r=>r.residenceId===residence&&r.status==='open').sort((a,b)=>Number(a.number)-Number(b.number));
-   let target=null,bedIndex=-1;
-   for(const room of rooms){const people=Array.isArray(room.people)?room.people:[];for(let i=0;i<2;i++){if(!String(people[i]||'').trim()){target=room;bedIndex=i;break}}if(target)break}
-   if(!target){$('nw-message').textContent='لا يوجد سرير فارغ في الإقامة المختارة.';$('nw-bed-preview').style.display='none';return}
-   candidate={room:target,bedIndex,name,residence};
+   const available=rooms.map(room=>({room,people:Array.isArray(room.people)?room.people:[]}))
+    .map(x=>({...x,free:[0,1].filter(i=>!String(x.people[i]||'').trim())}))
+    .filter(x=>x.free.length>0);
+   if(!available.length){$('nw-message').textContent='لا توجد غرفة فيها سرير شاغر في الإقامة المختارة.';$('nw-bed-preview').style.display='none';return}
+   candidate=null;
    $('nw-bed-preview').style.display='block';
-   $('nw-bed-preview').innerHTML='<div style="font-size:38px;line-height:1.2">🛏️</div><div style="margin-top:8px;color:#f1d69a;font-weight:900;font-size:15px">تم العثور على سرير فارغ</div><div style="margin-top:8px;color:#f5ead5;font-size:14px">غرفة <strong>'+esc(target.number)+'</strong> · السرير <strong>'+(bedIndex+1)+'</strong></div><div style="margin-top:5px;color:#c4b18a;font-size:12px">'+(residence==='res1'?'الإقامة الأولى':'الإقامة الثانية')+'</div><div style="margin-top:8px;color:#c4b18a;font-size:12px">العامل: '+esc(name)+'</div>';
-   $('nw-bed-preview').insertAdjacentHTML('beforeend','<div class="nw-confirm-row"><button type="button" class="nw-confirm" id="nw-confirm">نعم، أسكنه في هذا السرير</button><button type="button" class="nw-cancel" id="nw-cancel">إلغاء</button></div>');
+   $('nw-bed-preview').innerHTML='<div style="font-size:16px;font-weight:900;color:#f1d69a;margin-bottom:10px">اختر غرفة وسريراً متاحاً</div>'+
+    '<div style="font-size:11px;color:#c4b18a;margin-bottom:10px">عدد الغرف المتاحة: '+available.length+'</div>'+
+    '<div style="display:grid;gap:9px;text-align:right">'+available.map(({room,people,free})=>
+     '<article style="padding:10px;border:1px solid #8d7042;border-radius:13px;background:#11151b">'+
+      '<div style="font-weight:900;color:#f2d79b;margin-bottom:8px">الغرفة '+esc(room.number)+'</div>'+
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">'+[0,1].map(i=>{
+       const occupant=String(people[i]||'').trim(),isFree=free.includes(i);
+       return '<button type="button" '+(isFree?'data-nw-room="'+esc(room.number)+'" data-nw-bed="'+i+'"':'disabled')+
+        ' style="min-width:0;min-height:65px;border:1px solid '+(isFree?'#4b9a62':'#8a4d49')+';border-radius:10px;background:'+(isFree?'#14291c':'#301d1d')+';color:'+(isFree?'#b9e8c1':'#e5aaa3')+';padding:7px 4px;font:inherit">'+
+        '<b style="display:block;font-size:11px">السرير '+(i+1)+'</b><small style="display:block;font-size:10px;margin-top:5px;overflow-wrap:anywhere">'+(isFree?'متاح':esc(occupant))+'</small></button>';
+      }).join('')+'</div></article>').join('')+'</div>';
    $('nw-assign').style.display='none';
-   $('nw-confirm').addEventListener('click',commitCandidate);
-   $('nw-cancel').addEventListener('click',()=>{candidate=null;$('nw-bed-preview').style.display='none';$('nw-assign').style.display='';$('nw-assign').textContent='عرض السرير المتاح';$('nw-message').textContent='تم الإلغاء. لم يتم تسجيل العامل أو تغيير أي سرير.'});
-   $('nw-message').textContent='راجع موقع السرير. لن يتم تسجيل العامل إلا عند ضغط زر التأكيد الصريح.';
+   $('nw-message').textContent='تظهر هنا كل الغرف ذات الأسرة الشاغرة، واسم العامل الموجود في السرير المشغول.';
+   $('nw-bed-preview').addEventListener('click',function chooseBed(e){
+    const button=e.target.closest('[data-nw-room][data-nw-bed]');
+    if(!button)return;
+    const room=db.rooms.find(r=>r.residenceId===residence&&String(r.number)===button.dataset.nwRoom&&r.status==='open');
+    const bedIndex=Number(button.dataset.nwBed);
+    if(!room||![0,1].includes(bedIndex)||String((room.people||[])[bedIndex]||'').trim()){
+     $('nw-message').textContent='تغير توفر السرير. أعد عرض الغرف.';candidate=null;return;
+    }
+    candidate={room,bedIndex,name,residence};
+    const people=Array.isArray(room.people)?room.people:[];
+    const other=people[1-bedIndex]||'';
+    $('nw-bed-preview').innerHTML='<div style="font-size:32px">🛏️</div><div style="margin-top:7px;color:#f1d69a;font-weight:900">تأكيد اختيار السرير</div>'+
+     '<div style="margin-top:8px;color:#f5ead5">الغرفة <strong>'+esc(room.number)+'</strong> · السرير <strong>'+(bedIndex+1)+'</strong></div>'+
+     '<div style="margin-top:6px;color:#c4b18a;font-size:12px">'+(residence==='res1'?'الإقامة الأولى':'الإقامة الثانية')+'</div>'+
+     '<div style="margin-top:6px;color:#c4b18a;font-size:12px">العامل الجديد: '+esc(name)+'</div>'+
+     (other?'<div style="margin-top:6px;color:#e5aaa3;font-size:12px">العامل الآخر في الغرفة: '+esc(other)+'</div>':'<div style="margin-top:6px;color:#b9e8c1;font-size:12px">السرير الآخر متاح أيضاً</div>');
+    $('nw-bed-preview').insertAdjacentHTML('beforeend','<div class="nw-confirm-row"><button type="button" class="nw-confirm" id="nw-confirm">نعم، أسكنه في هذا السرير</button><button type="button" class="nw-cancel" id="nw-cancel">رجوع للغرف</button></div>');
+    $('nw-confirm').addEventListener('click',commitCandidate);
+    $('nw-cancel').addEventListener('click',()=>{candidate=null;$('nw-bed-preview').style.display='none';$('nw-assign').style.display='';$('nw-assign').textContent='عرض الغرف ذات الأسرة المتاحة';$('nw-message').textContent='اختر غرفة أخرى عند الحاجة.'});
+   },{once:true});
+   $('nw-message').textContent='اختر سريراً أخضر لإكمال التسكين.';
    return;
   }
   return;
@@ -96,16 +125,16 @@ feature=r"""
   const target=selected.room,bedIndex=selected.bedIndex;
   if(!name||selected.name!==name||selected.residence!==residence){
    candidate=null;$('nw-bed-preview').style.display='none';$('nw-assign').style.display='';
-   $('nw-assign').textContent='عرض السرير المتاح';$('nw-message').textContent='تغير الاسم أو الإقامة. اعرض السرير من جديد.';return;
+   $('nw-assign').textContent='عرض الغرف ذات الأسرة المتاحة';$('nw-message').textContent='تغير الاسم أو الإقامة. اعرض السرير من جديد.';return;
   }
   if(!Array.isArray(db.rooms)||!db.rooms.includes(target)||target.residenceId!==selected.residence||target.status!=='open'){
    candidate=null;$('nw-bed-preview').style.display='none';$('nw-assign').style.display='';
-   $('nw-assign').textContent='عرض السرير المتاح';$('nw-message').textContent='تغيرت بيانات الغرفة. اعرض سريراً آخر.';return;
+   $('nw-assign').textContent='عرض الغرف ذات الأسرة المتاحة';$('nw-message').textContent='تغيرت بيانات الغرفة. اعرض سريراً آخر.';return;
   }
   const people=Array.isArray(target.people)?target.people:[];
   if(String(people[bedIndex]||'').trim()){
    candidate=null;$('nw-bed-preview').style.display='none';$('nw-assign').style.display='';
-   $('nw-assign').textContent='عرض السرير المتاح';$('nw-message').textContent='هذا السرير لم يعد فارغاً. ابحث عن سرير آخر.';return;
+   $('nw-assign').textContent='عرض الغرف ذات الأسرة المتاحة';$('nw-message').textContent='هذا السرير لم يعد فارغاً. ابحث عن سرير آخر.';return;
   }
   busy=true;
   const original=Array.isArray(target.people)?target.people.slice():null;
@@ -126,7 +155,7 @@ feature=r"""
    $('nw-message').textContent='تعذر حفظ التسكين. لم يكتمل الحفظ.';
    console.error('SARPI new worker assignment failed',err);
    candidate=null;$('nw-bed-preview').style.display='none';$('nw-assign').style.display='';
-   $('nw-assign').textContent='عرض السرير المتاح';
+   $('nw-assign').textContent='عرض الغرف ذات الأسرة المتاحة';
   }finally{busy=false}
  };
 })();
